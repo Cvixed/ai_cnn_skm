@@ -60,3 +60,61 @@ python src/verify_pipeline.py
 
 ### Google Colab
 Open `notebooks/cnn_pipeline_colab.ipynb` in Colab (from the repository folder) and run all cells.
+
+---
+
+## Step-by-Step Team Integration Guide (RTL & LibreLane `sky130A`)
+
+Tim (**Member 2** & **Member 3**) cukup menggunakan isi folder `exports/` tanpa perlu menjalankan ulang skrip Python.
+
+### A. Member 2 — Integrasi & Verifikasi RTL (`cnn_top.v`)
+
+1. **Salin/Include File dari `exports/`:**
+   - Tambahkan `exports/weights_rom.v` ke project RTL Anda bersama `cnn_top.v`.
+   - Tidak ada SRAM macro atau `$readmemh` untuk bobot — seluruh 1.316 parameter sudah berbentuk ROM kombinasional Verilog-2005 (`always @(*) case (addr)`).
+2. **Instansiasi 6 Modul ROM:**
+   - `conv1_weights_rom` (`addr[6:0] = oc*9 + kr*3 + kc`, output `signed [7:0]`)
+   - `conv1_biases_rom` (`addr[2:0] = oc`, output `signed [23:0]`)
+   - `conv2_weights_rom` (`addr[10:0] = ((oc*8 + ic)*3 + kr)*3 + kc`, output `signed [7:0]`)
+   - `conv2_biases_rom` (`addr[3:0] = oc`, output `signed [23:0]`)
+   - `fc1_weights_rom` (`addr[5:0] = oc*16 + ic`, output `signed [7:0]`)
+   - `fc1_biases_rom` (`addr[1:0] = oc`, output `signed [23:0]`)
+3. **Samakan Konstanta Shift & Aritmetika Fixed-Point:**
+   Sesuai header `exports/weights_rom.v` dan `exports/model_params.json`:
+   - **Input Pixel:** `uint8` `[0, 255]` → `signed [7:0]` via flip MSB (`{~pixel_in[7], pixel_in[6:0]}`).
+   - **Conv1:** Akumulator `signed [23:0]` (`bias + MAC`) → ReLU (`acc <= 0 ? 0 : acc`) → `acc >>> 8` (`SHIFT_CONV1 = 8`) → clamp ke `[0, 127]` (`INT8`).
+   - **Pool1:** `MaxPool 2×2` stride 2 pada `signed [7:0]`.
+   - **Conv2:** Akumulator `signed [23:0]` (`bias + MAC`) → ReLU → `acc >>> 7` (`SHIFT_CONV2 = 7`) → clamp ke `[0, 127]` (`INT8`).
+   - **Pool2 (GAP `5×5`):** Jumlahkan 25 piksel per channel → `sum >>> 4` (`GAP_SHIFT = 4`) → clamp ke `[-128, 127]` (`INT8`).
+   - **FC1 & ArgMax:** Keluarkan 4 logit `signed [23:0]` dan pilih index terbesar (tie-break ke index terkecil `0..3`).
+4. **Verifikasi Bit-Exact di Testbench:**
+   - Muat `exports/test_vectors/test_img_00.hex` .. `test_img_19.hex` (256 baris `16×16` row-major) dan `exports/test_vectors/golden_out.hex` menggunakan `$readmemh`.
+   - Jika ada selisih logit atau kelas prediksi, bandingkan output RTL layer demi layer terhadap `exports/test_vectors/layer_dumps/img_XX_{conv1,pool1,conv2,pool2}.hex` (urutan `CHW`) sampai **0 mismatch** pada seluruh 20 gambar uji.
+
+### B. Member 3 — Implementasi ASIC di LibreLane (`sky130A`)
+
+1. **Tambahkan `weights_rom.v` ke `config.json` LibreLane:**
+   Masukkan `weights_rom.v` ke dalam `VERILOG_FILES` bersama seluruh file RTL `cnn_top.v`:
+   ```json
+   "VERILOG_FILES": [
+     "dir::src/cnn_top.v",
+     "dir::src/weights_rom.v"
+   ]
+   ```
+2. **Sintesis Tanpa SRAM Macro:**
+   - Karena `weights_rom.v` menggunakan `case (addr)` murni Verilog-2005, Yosys di LibreLane otomatis mensintesis seluruh bobot & bias menjadi standard cell `sky130A`.
+   - Tidak perlu SRAM compiler, macro LEF/LIB eksternal, ataupun konfigurasi PDN khusus macro.
+3. **Jalankan Flow LibreLane (`sky130A`):**
+   - Set `CLOCK_PORT`, `CLOCK_PERIOD`, serta `FP_CORE_UTIL` / `DIE_AREA` sesuai target timing dan area datapath.
+   - Jalankan flow hingga selesai (`Synthesis → Floorplan → Placement → CTS → Routing → Magic DRC & Netgen LVS`) dan pastikan **DRC 0 & LVS clean**.
+4. **Gate-Level Simulation (GLS):**
+   - Jalankan ulang testbench Member 2 pada netlist hasil sintesis/P&R LibreLane dengan `exports/test_vectors/test_img_00.hex`–`test_img_19.hex` dan `exports/test_vectors/golden_out.hex` untuk memverifikasi hasil ASIC tetap **bit-exact**.
+
+### C. Jika Model Di-retrain / Di-update
+Jika ada pembaruan training model, jalankan ulang:
+```bash
+python src/train.py
+python src/export_artifacts.py
+python src/verify_pipeline.py
+```
+Lalu salin/pull ulang folder `exports/` ke workspace RTL & LibreLane (periksa nilai `SHIFT_CONV1` dan `SHIFT_CONV2` di header `exports/weights_rom.v` bila ada perubahan).
