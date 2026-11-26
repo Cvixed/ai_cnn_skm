@@ -33,7 +33,12 @@ from src.config import (
     SEED,
     set_seed,
 )
-from src.dataset import get_balanced_test_subset, int8_to_float_tensor, load_cifar4_splits
+from src.dataset import (
+    get_balanced_test_subset,
+    int8_to_float_tensor,
+    load_cifar4_splits,
+    load_cifar4_test_rgb,
+)
 from src.golden_model import GoldenCNN
 from src.model import TinyCNN, count_parameters
 from src.quantize import QuantizedModelData, quantize_and_calibrate
@@ -287,30 +292,48 @@ def export_all(
         "\n".join(golden_out_lines) + "\n", encoding="utf-8"
     )
 
-    # 2b. Export JPG previews of the 20 test vectors + 4x5 summary grid
+    # 2b. Export JPG previews of the 20 test vectors (both 32x32 RGB original and 16x16 Grayscale)
     images_dir = test_vectors_dir / "images"
     images_dir.mkdir(parents=True, exist_ok=True)
-    fig, axes = plt.subplots(NUM_CLASSES, NUM_TEST_VECTORS_PER_CLASS, figsize=(10, 8.5))
+    x_test_rgb = load_cifar4_test_rgb(data_dir=data_dir)
+    vec_rgb = x_test_rgb[vec_indices]
+
+    fig_gray, axes_gray = plt.subplots(NUM_CLASSES, NUM_TEST_VECTORS_PER_CLASS, figsize=(10, 8.5))
+    fig_rgb, axes_rgb = plt.subplots(NUM_CLASSES, NUM_TEST_VECTORS_PER_CLASS, figsize=(10, 8.5))
     for i in range(len(vec_x)):
         img_u8 = (vec_x[i].astype(np.int32) + 128).clip(0, 255).astype(np.uint8)
         pil_img = Image.fromarray(img_u8, mode="L").resize((128, 128), Image.Resampling.NEAREST)
-        jpg_path = images_dir / f"test_img_{i:02d}.jpg"
-        pil_img.save(jpg_path, format="JPEG", quality=95)
+        pil_img.save(images_dir / f"test_img_{i:02d}.jpg", format="JPEG", quality=95)
+
+        rgb_u8 = vec_rgb[i]
+        pil_rgb = Image.fromarray(rgb_u8, mode="RGB").resize((128, 128), Image.Resampling.NEAREST)
+        pil_rgb.save(images_dir / f"orig_img_{i:02d}.jpg", format="JPEG", quality=95)
 
         row = i // NUM_TEST_VECTORS_PER_CLASS
         col = i % NUM_TEST_VECTORS_PER_CLASS
-        ax = axes[row, col]
-        ax.imshow(img_u8, cmap="gray", vmin=0, vmax=255, interpolation="nearest")
         true_cls = CLASS_NAMES[int(vec_y[i])]
         pred_cls_name = CLASS_NAMES[test_vector_manifest[i]["golden_pred"]]
         ok_mark = "OK" if true_cls == pred_cls_name else f"->{pred_cls_name}"
-        ax.set_title(f"img_{i:02d} ({true_cls}) [{ok_mark}]", fontsize=8.5)
-        ax.axis("off")
 
-    fig.suptitle("20 RTL Test Vectors (16x16 Grayscale, 5 per Class)", fontsize=12, fontweight="bold")
-    plt.tight_layout()
-    fig.savefig(images_dir / "test_vectors_grid.jpg", format="JPEG", dpi=150)
-    plt.close(fig)
+        ax_g = axes_gray[row, col]
+        ax_g.imshow(img_u8, cmap="gray", vmin=0, vmax=255, interpolation="nearest")
+        ax_g.set_title(f"img_{i:02d} ({true_cls}) [{ok_mark}]", fontsize=8.5)
+        ax_g.axis("off")
+
+        ax_r = axes_rgb[row, col]
+        ax_r.imshow(rgb_u8, interpolation="nearest")
+        ax_r.set_title(f"orig_{i:02d} ({true_cls})", fontsize=8.5)
+        ax_r.axis("off")
+
+    fig_gray.suptitle("20 RTL Test Vectors (16x16 Grayscale, 5 per Class)", fontsize=12, fontweight="bold")
+    fig_gray.tight_layout()
+    fig_gray.savefig(images_dir / "test_vectors_grid.jpg", format="JPEG", dpi=150)
+    plt.close(fig_gray)
+
+    fig_rgb.suptitle("20 Original CIFAR-10 Images (32x32 RGB, 5 per Class)", fontsize=12, fontweight="bold")
+    fig_rgb.tight_layout()
+    fig_rgb.savefig(images_dir / "test_vectors_orig_rgb_grid.jpg", format="JPEG", dpi=150)
+    plt.close(fig_rgb)
 
     # 3. Write exports/model_params.json
     model_params: dict[str, Any] = {

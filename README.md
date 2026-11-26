@@ -41,18 +41,25 @@
   - `fc1_biases_rom` (4 × 24-bit): `addr = oc`
 - `exports/model_params.json` — Quantization scales, shift values, test accuracy report, confusion matrix, and vector manifest.
 - `exports/test_vectors/test_img_00.hex` .. `test_img_19.hex` — 20 balanced test images (5 per class), **256 lines** of 2-digit uppercase two's-complement hex (row-major `16×16`).
-- `exports/test_vectors/images/` — Versi `.jpg` dari ke-20 gambar test vector (`test_img_00.jpg` .. `test_img_19.jpg`) beserta ringkasan grid `test_vectors_grid.jpg`.
+- `exports/test_vectors/images/` — Versi `.jpg` dari ke-20 gambar test vector:
+  - `orig_img_00.jpg` .. `orig_img_19.jpg` & `test_vectors_orig_rgb_grid.jpg` (gambar asli CIFAR-10 `32×32 RGB`).
+  - `test_img_00.jpg` .. `test_img_19.jpg` & `test_vectors_grid.jpg` (setelah preprocessing hardware `16×16 Grayscale`).
 - `exports/test_vectors/golden_out.hex` — 20 lines of 25-char hex (`100-bit` word for `$readmemh`):
   `{2'b00, class_id[1:0], logit0[23:0], logit1[23:0], logit2[23:0], logit3[23:0]}`
 - `exports/test_vectors/layer_dumps/img_XX_{conv1,pool1,conv2,pool2}.hex` — Intermediate `CHW`-ordered 2-digit hex dumps for RTL step-by-step verification.
 
-### Preview Test Vector (`16×16` Grayscale `.jpg`)
+### Preview Test Vector: Asli (`32×32 RGB`) vs Hardware (`16×16 Grayscale`)
 
-![20 RTL Test Vectors Grid](exports/test_vectors/images/test_vectors_grid.jpg)
+| Original CIFAR-10 (`32×32 RGB`) | Hardware Preprocessed (`16×16 Grayscale`) |
+| :---: | :---: |
+| ![20 Original RGB Grid](exports/test_vectors/images/test_vectors_orig_rgb_grid.jpg) | ![20 RTL Test Vectors Grid](exports/test_vectors/images/test_vectors_grid.jpg) |
 
-| `0: Cat` (`test_img_00.jpg`) | `1: Dog` (`test_img_05.jpg`) | `2: Deer` (`test_img_10.jpg`) | `3: Horse` (`test_img_15.jpg`) |
-| :---: | :---: | :---: | :---: |
-| ![Cat](exports/test_vectors/images/test_img_00.jpg) | ![Dog](exports/test_vectors/images/test_img_05.jpg) | ![Deer](exports/test_vectors/images/test_img_10.jpg) | ![Horse](exports/test_vectors/images/test_img_15.jpg) |
+| Kelas | Original (`32×32 RGB`) | `16×16 Grayscale` |
+| :--- | :---: | :---: |
+| **`0: Cat`** (`img_00`) | ![Cat RGB](exports/test_vectors/images/orig_img_00.jpg) | ![Cat Gray](exports/test_vectors/images/test_img_00.jpg) |
+| **`1: Dog`** (`img_05`) | ![Dog RGB](exports/test_vectors/images/orig_img_05.jpg) | ![Dog Gray](exports/test_vectors/images/test_img_05.jpg) |
+| **`2: Deer`** (`img_10`) | ![Deer RGB](exports/test_vectors/images/orig_img_10.jpg) | ![Deer Gray](exports/test_vectors/images/test_img_10.jpg) |
+| **`3: Horse`** (`img_15`) | ![Horse RGB](exports/test_vectors/images/orig_img_15.jpg) | ![Horse Gray](exports/test_vectors/images/test_img_15.jpg) |
 
 ---
 

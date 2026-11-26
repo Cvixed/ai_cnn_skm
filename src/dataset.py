@@ -215,3 +215,12 @@ def get_balanced_test_subset(
 def _dataset_summary(splits: dict[str, tuple[np.ndarray, np.ndarray]]) -> dict[str, Any]:
     """Return sample counts per split for diagnostics."""
     return {k: int(len(v[1])) for k, v in splits.items()}
+
+
+def load_cifar4_test_rgb(data_dir: Path = DATA_DIR) -> np.ndarray:
+    """Return original 32x32 RGB uint8 images for the filtered 4-class CIFAR-10 test split."""
+    test_full = CIFAR10(root=str(data_dir), train=False, download=True)
+    data = np.asarray(test_full.data, dtype=np.uint8)
+    targets = np.asarray(test_full.targets, dtype=np.int64)
+    mask = np.isin(targets, list(CIFAR10_CLASS_MAP.keys()))
+    return np.ascontiguousarray(data[mask], dtype=np.uint8)
