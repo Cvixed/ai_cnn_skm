@@ -1,0 +1,476 @@
+{
+  "architecture": {
+    "input_shape": [
+      1,
+      16,
+      16
+    ],
+    "classes": [
+      "Cat",
+      "Dog",
+      "Deer",
+      "Horse"
+    ],
+    "total_params_bytes": 1316,
+    "layers": {
+      "conv1": {
+        "in_ch": 1,
+        "out_ch": 8,
+        "kernel": 3,
+        "stride": 1,
+        "padding": 0,
+        "out_shape": [
+          8,
+          14,
+          14
+        ]
+      },
+      "pool1": {
+        "type": "MaxPool2d",
+        "kernel": 2,
+        "stride": 2,
+        "out_shape": [
+          8,
+          7,
+          7
+        ]
+      },
+      "conv2": {
+        "in_ch": 8,
+        "out_ch": 16,
+        "kernel": 3,
+        "stride": 1,
+        "padding": 0,
+        "out_shape": [
+          16,
+          5,
+          5
+        ]
+      },
+      "pool2": {
+        "type": "GlobalAvgPool",
+        "kernel": 5,
+        "gap_shift": 4,
+        "out_shape": [
+          16
+        ]
+      },
+      "fc1": {
+        "in_features": 16,
+        "out_features": 4,
+        "out_shape": [
+          4
+        ]
+      }
+    }
+  },
+  "quantization": {
+    "scales": {
+      "input": 0.0078125,
+      "conv1_weight": 0.02692353819298932,
+      "conv1_acc": 0.00021034014213272906,
+      "conv1_act": 0.05384707638597864,
+      "pool1_act": 0.05384707638597864,
+      "conv2_weight": 0.01107684739931362,
+      "conv2_acc": 0.0005964558480266693,
+      "conv2_act": 0.07634634854741366,
+      "pool2_act": 0.07634634854741366,
+      "fc1_weight": 0.008092169686565249,
+      "fc1_acc": 0.0006178076073953257
+    },
+    "shifts": {
+      "conv1": 8,
+      "conv2": 7,
+      "gap": 4
+    },
+    "calibration_val_acc_fp32": 0.6275,
+    "calibration_val_acc_int8": 0.6225,
+    "calibration_max_abs_acc": {
+      "conv1": 39251,
+      "conv2": 26567,
+      "fc1": 10568
+    }
+  },
+  "evaluation": {
+    "test_samples": 4000,
+    "fp32_test_acc": 0.60825,
+    "int8_test_acc": 0.61075,
+    "accuracy_drop": -0.0025000000000000577,
+    "fp32_int8_prediction_agreement": 0.9615,
+    "per_class_accuracy": {
+      "Cat": {
+        "fp32": 0.511,
+        "int8": 0.479
+      },
+      "Dog": {
+        "fp32": 0.575,
+        "int8": 0.582
+      },
+      "Deer": {
+        "fp32": 0.667,
+        "int8": 0.69
+      },
+      "Horse": {
+        "fp32": 0.68,
+        "int8": 0.692
+      }
+    },
+    "int8_confusion_matrix": [
+      [
+        479,
+        232,
+        198,
+        91
+      ],
+      [
+        194,
+        582,
+        121,
+        103
+      ],
+      [
+        103,
+        70,
+        690,
+        137
+      ],
+      [
+        74,
+        107,
+        127,
+        692
+      ]
+    ],
+    "test_max_abs_acc": {
+      "conv1": 40203,
+      "conv2": 29825,
+      "fc1": 12949
+    }
+  },
+  "golden_out_format": {
+    "description": "Each line is 25 hex chars (100 bits) for Verilog $readmemh: {2'b00, pred_cls[1:0], logit0[23:0], logit1[23:0], logit2[23:0], logit3[23:0]}",
+    "lines": 20
+  },
+  "test_vectors": [
+    {
+      "id": 0,
+      "file": "test_vectors/test_img_00.hex",
+      "test_split_index": 0,
+      "true_label": 0,
+      "true_class": "Cat",
+      "golden_pred": 1,
+      "golden_class": "Dog",
+      "logits_int24": [
+        72,
+        685,
+        -905,
+        -2456
+      ],
+      "golden_hex": "10000480002ADFFFC77FFF668"
+    },
+    {
+      "id": 1,
+      "file": "test_vectors/test_img_01.hex",
+      "test_split_index": 1,
+      "true_label": 0,
+      "true_class": "Cat",
+      "golden_pred": 1,
+      "golden_class": "Dog",
+      "logits_int24": [
+        296,
+        805,
+        -1427,
+        -2052
+      ],
+      "golden_hex": "1000128000325FFFA6DFFF7FC"
+    },
+    {
+      "id": 2,
+      "file": "test_vectors/test_img_02.hex",
+      "test_split_index": 17,
+      "true_label": 0,
+      "true_class": "Cat",
+      "golden_pred": 0,
+      "golden_class": "Cat",
+      "logits_int24": [
+        1278,
+        544,
+        -2487,
+        -1474
+      ],
+      "golden_hex": "00004FE000220FFF649FFFA3E"
+    },
+    {
+      "id": 3,
+      "file": "test_vectors/test_img_03.hex",
+      "test_split_index": 19,
+      "true_label": 0,
+      "true_class": "Cat",
+      "golden_pred": 1,
+      "golden_class": "Dog",
+      "logits_int24": [
+        -574,
+        -166,
+        -1025,
+        -1335
+      ],
+      "golden_hex": "1FFFDC2FFFF5AFFFBFFFFFAC9"
+    },
+    {
+      "id": 4,
+      "file": "test_vectors/test_img_04.hex",
+      "test_split_index": 24,
+      "true_label": 0,
+      "true_class": "Cat",
+      "golden_pred": 1,
+      "golden_class": "Dog",
+      "logits_int24": [
+        272,
+        405,
+        -1114,
+        -1019
+      ],
+      "golden_hex": "1000110000195FFFBA6FFFC05"
+    },
+    {
+      "id": 5,
+      "file": "test_vectors/test_img_05.hex",
+      "test_split_index": 2,
+      "true_label": 1,
+      "true_class": "Dog",
+      "golden_pred": 2,
+      "golden_class": "Deer",
+      "logits_int24": [
+        -1666,
+        -1505,
+        2117,
+        -796
+      ],
+      "golden_hex": "2FFF97EFFFA1F000845FFFCE4"
+    },
+    {
+      "id": 6,
+      "file": "test_vectors/test_img_06.hex",
+      "test_split_index": 4,
+      "true_label": 1,
+      "true_class": "Dog",
+      "golden_pred": 1,
+      "golden_class": "Dog",
+      "logits_int24": [
+        351,
+        1794,
+        -4959,
+        -694
+      ],
+      "golden_hex": "100015F000702FFECA1FFFD4A"
+    },
+    {
+      "id": 7,
+      "file": "test_vectors/test_img_07.hex",
+      "test_split_index": 8,
+      "true_label": 1,
+      "true_class": "Dog",
+      "golden_pred": 2,
+      "golden_class": "Deer",
+      "logits_int24": [
+        -488,
+        -408,
+        698,
+        -1138
+      ],
+      "golden_hex": "2FFFE18FFFE680002BAFFFB8E"
+    },
+    {
+      "id": 8,
+      "file": "test_vectors/test_img_08.hex",
+      "test_split_index": 10,
+      "true_label": 1,
+      "true_class": "Dog",
+      "golden_pred": 1,
+      "golden_class": "Dog",
+      "logits_int24": [
+        -696,
+        1065,
+        2,
+        -1997
+      ],
+      "golden_hex": "1FFFD48000429000002FFF833"
+    },
+    {
+      "id": 9,
+      "file": "test_vectors/test_img_09.hex",
+      "test_split_index": 12,
+      "true_label": 1,
+      "true_class": "Dog",
+      "golden_pred": 0,
+      "golden_class": "Cat",
+      "logits_int24": [
+        1455,
+        -580,
+        -1063,
+        -2454
+      ],
+      "golden_hex": "00005AFFFFDBCFFFBD9FFF66A"
+    },
+    {
+      "id": 10,
+      "file": "test_vectors/test_img_10.hex",
+      "test_split_index": 7,
+      "true_label": 2,
+      "true_class": "Deer",
+      "golden_pred": 2,
+      "golden_class": "Deer",
+      "logits_int24": [
+        508,
+        -706,
+        2792,
+        -3349
+      ],
+      "golden_hex": "20001FCFFFD3E000AE8FFF2EB"
+    },
+    {
+      "id": 11,
+      "file": "test_vectors/test_img_11.hex",
+      "test_split_index": 9,
+      "true_label": 2,
+      "true_class": "Deer",
+      "golden_pred": 2,
+      "golden_class": "Deer",
+      "logits_int24": [
+        -1301,
+        -1763,
+        2363,
+        2
+      ],
+      "golden_hex": "2FFFAEBFFF91D00093B000002"
+    },
+    {
+      "id": 12,
+      "file": "test_vectors/test_img_12.hex",
+      "test_split_index": 11,
+      "true_label": 2,
+      "true_class": "Deer",
+      "golden_pred": 2,
+      "golden_class": "Deer",
+      "logits_int24": [
+        -790,
+        -2903,
+        2650,
+        -635
+      ],
+      "golden_hex": "2FFFCEAFFF4A9000A5AFFFD85"
+    },
+    {
+      "id": 13,
+      "file": "test_vectors/test_img_13.hex",
+      "test_split_index": 13,
+      "true_label": 2,
+      "true_class": "Deer",
+      "golden_pred": 3,
+      "golden_class": "Horse",
+      "logits_int24": [
+        -3196,
+        -2756,
+        1714,
+        1915
+      ],
+      "golden_hex": "3FFF384FFF53C0006B200077B"
+    },
+    {
+      "id": 14,
+      "file": "test_vectors/test_img_14.hex",
+      "test_split_index": 15,
+      "true_label": 2,
+      "true_class": "Deer",
+      "golden_pred": 2,
+      "golden_class": "Deer",
+      "logits_int24": [
+        -1294,
+        -1382,
+        1774,
+        -393
+      ],
+      "golden_hex": "2FFFAF2FFFA9A0006EEFFFE77"
+    },
+    {
+      "id": 15,
+      "file": "test_vectors/test_img_15.hex",
+      "test_split_index": 3,
+      "true_label": 3,
+      "true_class": "Horse",
+      "golden_pred": 3,
+      "golden_class": "Horse",
+      "logits_int24": [
+        -2698,
+        -1081,
+        -1850,
+        3299
+      ],
+      "golden_hex": "3FFF576FFFBC7FFF8C6000CE3"
+    },
+    {
+      "id": 16,
+      "file": "test_vectors/test_img_16.hex",
+      "test_split_index": 5,
+      "true_label": 3,
+      "true_class": "Horse",
+      "golden_pred": 0,
+      "golden_class": "Cat",
+      "logits_int24": [
+        188,
+        -1051,
+        166,
+        -633
+      ],
+      "golden_hex": "00000BCFFFBE50000A6FFFD87"
+    },
+    {
+      "id": 17,
+      "file": "test_vectors/test_img_17.hex",
+      "test_split_index": 6,
+      "true_label": 3,
+      "true_class": "Horse",
+      "golden_pred": 3,
+      "golden_class": "Horse",
+      "logits_int24": [
+        -2591,
+        17,
+        -2528,
+        2357
+      ],
+      "golden_hex": "3FFF5E1000011FFF620000935"
+    },
+    {
+      "id": 18,
+      "file": "test_vectors/test_img_18.hex",
+      "test_split_index": 18,
+      "true_label": 3,
+      "true_class": "Horse",
+      "golden_pred": 2,
+      "golden_class": "Deer",
+      "logits_int24": [
+        -3476,
+        -866,
+        1656,
+        681
+      ],
+      "golden_hex": "2FFF26CFFFC9E0006780002A9"
+    },
+    {
+      "id": 19,
+      "file": "test_vectors/test_img_19.hex",
+      "test_split_index": 20,
+      "true_label": 3,
+      "true_class": "Horse",
+      "golden_pred": 1,
+      "golden_class": "Dog",
+      "logits_int24": [
+        -294,
+        664,
+        -4956,
+        497
+      ],
+      "golden_hex": "1FFFEDA000298FFECA40001F1"
+    }
+  ]
+}
