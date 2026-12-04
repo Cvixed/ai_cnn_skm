@@ -1,4 +1,4 @@
-"""Training script for the hardware-constrained 16x16 grayscale 4-class TinyCNN."""
+"""Training script for the hardware-constrained 4x4 grayscale 4-class TinyCNN."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
-from src.config import CHECKPOINT_DIR, DATA_DIR, SEED, get_device, set_seed
+from src.config import CHECKPOINT_DIR, DATA_DIR, IMG_SIZE, SEED, get_device, set_seed
 from src.dataset import get_dataloaders, int8_to_float_tensor
 from src.model import TinyCNN, count_parameters, fold_batchnorm
 
@@ -51,6 +51,8 @@ def train_model(
     seed: int = SEED,
     data_dir: Path = DATA_DIR,
     checkpoint_dir: Path = CHECKPOINT_DIR,
+    custom_dir: Path | None = None,
+    download: bool = True,
 ) -> dict[str, object]:
     """Train TinyCNN(use_bn=True), fold BatchNorm, verify equivalence, and save checkpoints."""
     set_seed(seed)
@@ -58,9 +60,15 @@ def train_model(
     checkpoint_dir = Path(checkpoint_dir)
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"[train] Device: {device} | Seed: {seed} | Epochs: {epochs}")
+    source_desc = f"custom_dir={custom_dir}" if custom_dir is not None else f"CIFAR-10 ({data_dir})"
+    print(f"[train] Image={IMG_SIZE}x{IMG_SIZE} | Source={source_desc} | Device={device} | Seed={seed} | Epochs={epochs}")
     train_loader, val_loader, test_loader, splits = get_dataloaders(
-        batch_size=batch_size, val_ratio=0.1, seed=seed, data_dir=data_dir
+        batch_size=batch_size,
+        val_ratio=0.1,
+        seed=seed,
+        data_dir=data_dir,
+        custom_dir=custom_dir,
+        download=download,
     )
     print(
         f"[train] Split sizes -> train: {len(splits['train'][1])}, "
@@ -188,12 +196,23 @@ def train_model(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Train 16x16 TinyCNN for CIFAR-10 4-class.")
+    parser = argparse.ArgumentParser(description="Train 4x4 TinyCNN for 4-class classification.")
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=3e-3)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument(
+        "--custom-dir",
+        type=Path,
+        default=None,
+        help="Optional path to custom image folder with cat/, dog/, deer/, horse/ subfolders.",
+    )
+    parser.add_argument(
+        "--no-download",
+        action="store_true",
+        help="Do not download CIFAR-10 automatically if missing locally.",
+    )
     return parser.parse_args()
 
 
@@ -205,4 +224,6 @@ if __name__ == "__main__":
         lr=args.lr,
         weight_decay=args.weight_decay,
         seed=args.seed,
+        custom_dir=args.custom_dir,
+        download=not args.no_download,
     )

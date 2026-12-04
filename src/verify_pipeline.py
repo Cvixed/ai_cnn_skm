@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -18,6 +19,7 @@ from src.config import (
     CHECKPOINT_DIR,
     EXPORTS_DIR,
     GAP_SHIFT,
+    IMG_SIZE,
     INT24_MAX,
     LAYER_DUMPS_DIR,
     NUM_CLASSES,
@@ -101,7 +103,7 @@ def _read_int8_hex_lines(path: Path, expected_lines: int) -> np.ndarray:
     return np.array([_parse_signed_hex(ln, 8) for ln in lines], dtype=np.int8)
 
 
-def run_verification() -> None:
+def run_verification(custom_dir: Path | None = None, download: bool = True) -> None:
     """Run all automated hardware/software consistency checks."""
     print("[verify] 1/6 Checking preprocessing bit-exactness...")
     rng = np.random.default_rng(42)
@@ -110,7 +112,7 @@ def run_verification() -> None:
     assert np.array_equal(uint8_to_int8_hw(dummy_u8), flipped), "MSB bit-flip mismatch!"
     dummy_rgb = rng.integers(0, 256, size=(4, 32, 32, 3), dtype=np.uint8)
     dummy_int8 = preprocess_rgb_to_int8(dummy_rgb)
-    assert dummy_int8.shape == (4, 16, 16) and dummy_int8.dtype == np.int8
+    assert dummy_int8.shape == (4, IMG_SIZE, IMG_SIZE) and dummy_int8.dtype == np.int8
 
     print("[verify] 2/6 Checking parameter count (1,316) and BN folding equivalence...")
     bn_ckpt = torch.load(CHECKPOINT_DIR / "tiny_cnn_bn.pt", map_location="cpu", weights_only=True)
@@ -126,7 +128,7 @@ def run_verification() -> None:
     folded_saved.eval()
     assert count_parameters(folded_saved) == 1316
 
-    splits = load_cifar4_splits()
+    splits = load_cifar4_splits(custom_dir=custom_dir, download=download)
     x_val, _ = splits["val"]
     x_test, _ = splits["test"]
     with torch.no_grad():
@@ -149,7 +151,7 @@ def run_verification() -> None:
     assert golden_from_rom.shift_conv2 == params["quantization"]["shifts"]["conv2"]
     assert golden_from_rom.gap_shift == GAP_SHIFT
 
-    print("[verify] 4/6 Checking zero INT24 overflow across all 4,000 test images...")
+    print(f"[verify] 4/6 Checking zero INT24 overflow across all {len(x_test)} test images...")
     batch_res = golden_from_rom.forward_batch(x_test)
     for layer_name, max_val in batch_res["max_abs_acc"].items():
         assert max_val <= INT24_MAX, f"INT24 overflow in {layer_name}: {max_val}"
@@ -165,16 +167,16 @@ def run_verification() -> None:
     vec_imgs = []
     for i in range(TOTAL_TEST_VECTORS):
         img_hex_path = TEST_VECTORS_DIR / f"test_img_{i:02d}.hex"
-        img_arr = _read_int8_hex_lines(img_hex_path, 256).reshape(16, 16)
+        img_arr = _read_int8_hex_lines(img_hex_path, IMG_SIZE * IMG_SIZE).reshape(IMG_SIZE, IMG_SIZE)
         vec_imgs.append(img_arr)
 
         single_res = golden_from_rom.forward_single(img_arr, return_intermediates=True)
         inter = single_res["intermediates"]
 
         # Check layer dumps exact line counts & bit-exact content
-        c1_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_conv1.hex", 8 * 14 * 14)
-        p1_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_pool1.hex", 8 * 7 * 7)
-        c2_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_conv2.hex", 16 * 5 * 5)
+        c1_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_conv1.hex", 8 * 4 * 4)
+        p1_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_pool1.hex", 8 * 2 * 2)
+        c2_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_conv2.hex", 16 * 2 * 2)
         p2_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_pool2.hex", 16)
 
         assert np.array_equal(c1_dump, inter["conv1"].reshape(-1)), f"Conv1 mismatch on img {i}"
@@ -213,5 +215,22 @@ def rom_text_check(rom_path: Path) -> str:
     return rom_path.read_text(encoding="utf-8")
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Verify 4x4 TinyCNN artifacts bit-exactness.")
+    parser.add_argument(
+        "--custom-dir",
+        type=Path,
+        default=None,
+        help="Optional path to custom image folder with cat/, dog/, deer/, horse/ subfolders.",
+    )
+    parser.add_argument(
+        "--no-download",
+        action="store_true",
+        help="Do not download CIFAR-10 automatically if missing locally.",
+    )
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
-    run_verification()
+    args = parse_args()
+    run_verification(custom_dir=args.custom_dir, download=not args.no_download)

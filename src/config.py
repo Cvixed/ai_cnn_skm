@@ -19,8 +19,9 @@ LAYER_DUMPS_DIR: Path = TEST_VECTORS_DIR / "layer_dumps"
 # Reproducibility
 SEED: int = 42
 
-# Dataset & hardware contract (16x16 Grayscale CIFAR-10 4-class subset)
-IMG_SIZE: int = 16
+# Dataset & hardware contract (4x4 Grayscale 4-class subset)
+IMG_SIZE: int = 4
+CONV_PADDING: int = 1
 NUM_CLASSES: int = 4
 CIFAR10_CLASS_MAP: dict[int, int] = {
     3: 0,  # Cat
@@ -31,7 +32,7 @@ CIFAR10_CLASS_MAP: dict[int, int] = {
 CLASS_NAMES: list[str] = ["Cat", "Dog", "Deer", "Horse"]
 
 # Fixed-point hardware bounds & shifts
-GAP_SHIFT: int = 4  # Sum of 25 (5x5) pixels >> 4 (approx / 16)
+GAP_SHIFT: int = 2  # Sum of 4 (2x2) pixels >> 2 (exact / 4)
 INT8_MIN: int = -128
 INT8_MAX: int = 127
 WEIGHT_INT8_MIN: int = -127

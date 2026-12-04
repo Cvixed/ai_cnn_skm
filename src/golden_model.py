@@ -9,6 +9,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
 from src.config import (
+    CONV_PADDING,
     GAP_SHIFT,
     IMG_SIZE,
     INT8_MAX,
@@ -46,6 +47,7 @@ class GoldenCNN:
     fc1_w: np.ndarray  # (4, 16) int8
     fc1_b: np.ndarray  # (4,) int32 (INT24 range)
     gap_shift: int = GAP_SHIFT
+    padding: int = CONV_PADDING
 
     def __post_init__(self) -> None:
         self.conv1_w = np.ascontiguousarray(self.conv1_w, dtype=np.int8)
@@ -71,19 +73,31 @@ class GoldenCNN:
         w_int8: np.ndarray,
         b_int32: np.ndarray,
         shift: int,
+        padding: int = CONV_PADDING,
     ) -> tuple[np.ndarray, int]:
-        """Single-image valid 3x3 Conv2D with INT24 accumulators, ReLU, >>> shift, and INT8 clamp."""
-        c_in, h_in, w_in = x_int8.shape
+        """Single-image 3x3 Conv2D with zero-padding, INT24 MAC, ReLU, >>> shift, and INT8 clamp."""
+        c_in, _, _ = x_int8.shape
         c_out, w_cin, kh, kw = w_int8.shape
         if c_in != w_cin or kh != 3 or kw != 3:
             raise ValueError("Invalid Conv2D kernel/channel dimensions")
 
-        h_out = h_in - 2
-        w_out = w_in - 2
+        if padding > 0:
+            x_padded = np.pad(
+                x_int8,
+                ((0, 0), (padding, padding), (padding, padding)),
+                mode="constant",
+                constant_values=0,
+            )
+        else:
+            x_padded = x_int8
+
+        _, h_pad, w_pad = x_padded.shape
+        h_out = h_pad - 2
+        w_out = w_pad - 2
         out = np.zeros((c_out, h_out, w_out), dtype=np.int8)
         max_abs_acc = 0
 
-        x_i64 = x_int8.astype(np.int64)
+        x_i64 = x_padded.astype(np.int64)
         w_i64 = w_int8.astype(np.int64)
         b_i64 = b_int32.astype(np.int64)
 
@@ -130,7 +144,7 @@ class GoldenCNN:
 
     @staticmethod
     def _gap_single_int(x_int8: np.ndarray, gap_shift: int) -> np.ndarray:
-        """Global average pool: sum of 5x5 pixels >> gap_shift, clamped to INT8 [-128, 127]."""
+        """Global average pool: sum of 2x2 pixels >> gap_shift, clamped to INT8 [-128, 127]."""
         c, _, _ = x_int8.shape
         out = np.zeros((c,), dtype=np.int8)
         for ch in range(c):
@@ -173,16 +187,22 @@ class GoldenCNN:
     def forward_single(
         self, img_int8: np.ndarray, return_intermediates: bool = False
     ) -> dict[str, Any]:
-        """Run bit-exact integer inference on a single (16, 16) or (1, 16, 16) INT8 image."""
+        """Run bit-exact integer inference on a single (4, 4) or (1, 4, 4) INT8 image."""
         arr = np.asarray(img_int8, dtype=np.int8)
         if arr.shape == (IMG_SIZE, IMG_SIZE):
             arr = arr[np.newaxis, :, :]
         elif arr.shape != (1, IMG_SIZE, IMG_SIZE):
-            raise ValueError(f"Expected (16, 16) or (1, 16, 16) INT8 image, got {arr.shape}")
+            raise ValueError(
+                f"Expected ({IMG_SIZE}, {IMG_SIZE}) or (1, {IMG_SIZE}, {IMG_SIZE}) INT8 image, got {arr.shape}"
+            )
 
-        c1, max_c1 = self._conv2d_single_int(arr, self.conv1_w, self.conv1_b, self.shift_conv1)
+        c1, max_c1 = self._conv2d_single_int(
+            arr, self.conv1_w, self.conv1_b, self.shift_conv1, padding=self.padding
+        )
         p1 = self._maxpool2x2_single_int(c1)
-        c2, max_c2 = self._conv2d_single_int(p1, self.conv2_w, self.conv2_b, self.shift_conv2)
+        c2, max_c2 = self._conv2d_single_int(
+            p1, self.conv2_w, self.conv2_b, self.shift_conv2, padding=self.padding
+        )
         p2 = self._gap_single_int(c2, self.gap_shift)
         logits, max_fc1 = self._fc_single_int(p2, self.fc1_w, self.fc1_b)
         pred = int(np.argmax(logits))
@@ -212,10 +232,20 @@ class GoldenCNN:
         w_int8: np.ndarray,
         b_int32: np.ndarray,
         shift: int,
+        padding: int = CONV_PADDING,
     ) -> tuple[np.ndarray, int]:
         """Vectorized pure-integer Conv2D matching _conv2d_single_int bit-for-bit."""
         # x_int8: (N, C_in, H, W)
-        patches = sliding_window_view(x_int8, window_shape=(3, 3), axis=(2, 3))
+        if padding > 0:
+            x_padded = np.pad(
+                x_int8,
+                ((0, 0), (0, 0), (padding, padding), (padding, padding)),
+                mode="constant",
+                constant_values=0,
+            )
+        else:
+            x_padded = x_int8
+        patches = sliding_window_view(x_padded, window_shape=(3, 3), axis=(2, 3))
         # patches: (N, C_in, H_out, W_out, 3, 3) -> int64 MAC
         acc = np.einsum(
             "nihwkl,oikl->nohw",
@@ -233,20 +263,26 @@ class GoldenCNN:
         return out, max_abs_acc
 
     def forward_batch(self, imgs_int8: np.ndarray) -> dict[str, Any]:
-        """Vectorized pure-integer batch inference on (N, 16, 16) INT8 images."""
+        """Vectorized pure-integer batch inference on (N, 4, 4) INT8 images."""
         arr = np.asarray(imgs_int8, dtype=np.int8)
         if arr.ndim == 3:
             arr = arr[:, np.newaxis, :, :]
         elif arr.ndim != 4 or arr.shape[1:] != (1, IMG_SIZE, IMG_SIZE):
-            raise ValueError(f"Expected (N, 16, 16) or (N, 1, 16, 16), got {arr.shape}")
+            raise ValueError(
+                f"Expected (N, {IMG_SIZE}, {IMG_SIZE}) or (N, 1, {IMG_SIZE}, {IMG_SIZE}), got {arr.shape}"
+            )
 
-        c1, max_c1 = self._conv2d_batch_int(arr, self.conv1_w, self.conv1_b, self.shift_conv1)
-        # MaxPool 2x2 stride 2: (N, 8, 14, 14) -> (N, 8, 7, 7)
+        c1, max_c1 = self._conv2d_batch_int(
+            arr, self.conv1_w, self.conv1_b, self.shift_conv1, padding=self.padding
+        )
+        # MaxPool 2x2 stride 2: (N, 8, 4, 4) -> (N, 8, 2, 2)
         n, c, h, w = c1.shape
         p1 = c1.reshape(n, c, h // 2, 2, w // 2, 2).max(axis=(3, 5))
 
-        c2, max_c2 = self._conv2d_batch_int(p1, self.conv2_w, self.conv2_b, self.shift_conv2)
-        # GlobalAvgPool 5x5: sum >> gap_shift, clamped to INT8
+        c2, max_c2 = self._conv2d_batch_int(
+            p1, self.conv2_w, self.conv2_b, self.shift_conv2, padding=self.padding
+        )
+        # GlobalAvgPool 2x2: sum >> gap_shift, clamped to INT8
         sum_p2 = c2.astype(np.int32).sum(axis=(2, 3))
         p2 = clip_int8(sum_p2 >> self.gap_shift)
 

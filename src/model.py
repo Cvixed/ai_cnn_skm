@@ -1,4 +1,4 @@
-"""Hardware-constrained 16x16 TinyCNN model and BatchNorm folding utilities."""
+"""Hardware-constrained 4x4 TinyCNN model and BatchNorm folding utilities."""
 
 from __future__ import annotations
 
@@ -8,31 +8,35 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.config import GAP_SHIFT, NUM_CLASSES
+from src.config import CONV_PADDING, GAP_SHIFT, NUM_CLASSES
 
 
 class TinyCNN(nn.Module):
-    """Hardware-constrained 4-class CNN for 16x16 grayscale images (1,316 inference params).
+    """Hardware-constrained 4-class CNN for 4x4 grayscale images (1,316 inference params).
 
     Topology:
-        Input  : 16x16x1
-        Conv1  : 3x3 valid (1 -> 8)  -> 14x14x8 + optional BN + ReLU
-        Pool1  : 2x2 max stride 2    -> 7x7x8
-        Conv2  : 3x3 valid (8 -> 16) -> 5x5x16 + optional BN + ReLU
-        Pool2  : 5x5 sum / 16        -> 16 (matches hardware sum >> 4)
+        Input  : 4x4x1
+        Conv1  : 3x3 pad=1 (1 -> 8)  -> 4x4x8 + optional BN + ReLU
+        Pool1  : 2x2 max stride 2    -> 2x2x8
+        Conv2  : 3x3 pad=1 (8 -> 16) -> 2x2x16 + optional BN + ReLU
+        Pool2  : 2x2 sum / 4         -> 16 (matches hardware sum >> 2)
         FC1    : Linear(16 -> 4)     -> 4 logits
     """
 
     def __init__(self, use_bn: bool = True, num_classes: int = NUM_CLASSES) -> None:
         super().__init__()
         self.use_bn = use_bn
-        self.gap_divisor = float(1 << GAP_SHIFT)  # 16.0 for >> 4
+        self.gap_divisor = float(1 << GAP_SHIFT)  # 4.0 for >> 2
 
-        self.conv1 = nn.Conv2d(1, 8, kernel_size=3, stride=1, padding=0, bias=True)
+        self.conv1 = nn.Conv2d(
+            1, 8, kernel_size=3, stride=1, padding=CONV_PADDING, bias=True
+        )
         self.bn1 = nn.BatchNorm2d(8) if use_bn else nn.Identity()
         self.pool1 = nn.MaxPool2d(kernel_size=2, stride=2)
 
-        self.conv2 = nn.Conv2d(8, 16, kernel_size=3, stride=1, padding=0, bias=True)
+        self.conv2 = nn.Conv2d(
+            8, 16, kernel_size=3, stride=1, padding=CONV_PADDING, bias=True
+        )
         self.bn2 = nn.BatchNorm2d(16) if use_bn else nn.Identity()
 
         self.fc1 = nn.Linear(16, num_classes, bias=True)
@@ -44,7 +48,7 @@ class TinyCNN(nn.Module):
         c1 = F.relu(self.bn1(self.conv1(x)))
         p1 = self.pool1(c1)
         c2 = F.relu(self.bn2(self.conv2(p1)))
-        # Match hardware GlobalAvgPool: sum of 25 (5x5) pixels >> 4 (divide by 16)
+        # Match hardware GlobalAvgPool: sum of 4 (2x2) pixels >> 2 (divide by 4)
         p2 = c2.sum(dim=(2, 3)) / self.gap_divisor
         logits = self.fc1(p2)
 

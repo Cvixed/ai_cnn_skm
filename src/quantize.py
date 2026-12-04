@@ -124,7 +124,7 @@ def quantize_and_calibrate(
 
         for s2 in s2_candidates:
             s_a2 = float(2**s2) * s_acc2
-            s_p2 = s_a2  # GAP uses >> 4 matching float sum / 16.0
+            s_p2 = s_a2  # GAP uses >> 2 matching float sum / 4.0
             s_acc3 = s_p2 * s_w3
             b3_int24 = _quantize_bias_int24(folded.fc1.bias, s_acc3)
 
