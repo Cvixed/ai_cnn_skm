@@ -176,12 +176,20 @@ initial begin
     // exp_l3    = golden_mem[i][23:0];
 end
 ```
-- **Simulasi cepat di terminal (Icarus Verilog, sudah ada [`rtl/tb_cnn_top.v`](rtl/tb_cnn_top.v)):**
+- **Simulasi cepat di terminal (Icarus Verilog, sudah ada [`rtl/tb_cnn_top.v`](rtl/tb_cnn_top.v) & [`rtl/tb_cnn_full4k.v`](rtl/tb_cnn_full4k.v)):**
   ```bash
+  # 1. Uji 20 test vector + layer dump Conv1 + waveform:
   iverilog -o sim.vvp rtl/cnn_top.v rtl/conv_layer_4x4.v rtl/conv3x3.v rtl/fc_argmax.v rtl/mac.v rtl/relu.v rtl/weights_rom.v rtl/tb_cnn_top.v
   vvp sim.vvp
+
+  # 2. Uji penuh 4.000 gambar test (akurasi & confusion matrix RTL):
+  iverilog -o sim4k.vvp rtl/cnn_top.v rtl/conv_layer_4x4.v rtl/conv3x3.v rtl/fc_argmax.v rtl/mac.v rtl/relu.v rtl/weights_rom.v rtl/tb_cnn_full4k.v
+  vvp sim4k.vvp
   ```
-- **Target Sukses Behavioral Simulation:** **20/20** gambar uji menghasilkan `pred_class` dan seluruh 32 output `Conv1` yang **sama persis (0 mismatch)** dengan `golden_out.hex` & `img_XX_conv1.hex`.
+- **Hasil Verifikasi RTL Terkini (Terverifikasi di `iverilog`):**
+  - `tb_cnn_top.v`: **PASS `20/20`** (`conv1_err = 0`, latency **`680` cycles** / `13.6 µs` @ 50 MHz).
+  - `tb_cnn_full4k.v`: **RTL vs Golden Agreement `4000/4000 (100.00%)`**, **RTL Accuracy `1897/4000 (47.42%)`**, `0` timeouts.
+  - Perbaikan `rtl/conv3x3.v`: `clear` dan `compute` dibuat kombinasional agar suku pertama (`a0 * w0`) tidak terlewat.
 - **Implementasi FPGA (Intel Quartus Prime — Terasic DE1-SoC `5CSEMA5F31C6`):**
   1. Buat New Project di **Quartus Prime Lite** (pastikan family **Cyclone V** terinstal) dan pilih device **`5CSEMA5F31C6`**.
   2. Tambahkan seluruh file RTL dari `rtl/` (`cnn_top.v`, `conv_layer_4x4.v`, `conv3x3.v`, `fc_argmax.v`, `mac.v`, `relu.v`, `weights_rom.v`) dan modul wrapper I/O DE1-SoC (`CLOCK_50`, `SW`, `KEY`, `LEDR`, `HEX0..HEX5`, atau UART/HPS sesuai desain).
