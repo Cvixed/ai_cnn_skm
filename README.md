@@ -1,8 +1,19 @@
-# 4×4 Grayscale 4-Class Neural Network (`padding = 0`) — INT8 Quantization & RTL Verification
+# 4×4 Grayscale 4-Class CNN (`cnn_pad0`) — INT8 Quantization, RTL & ASIC Pipeline
 
-**Role:** Member 1 — AI Model & Verification Lead  
+**Model Utama (`exports/`):** `cnn_pad0` (`Conv1 3×3, 1→8, pad=0 → Flatten(32) → FC1(32→4)`, **212 parameter**, **416 MACs/gambar**)  
 **Target Hardware:** AMD Spartan-7 (`XC7S25CSGA225-1` / ZERO7) & SkyWater 130nm ASIC (`sky130A`)  
 **Application:** 4-Class CIFAR-10 Subset (`0: Cat`, `1: Dog`, `2: Deer`, `3: Horse`) at **`4×4` Grayscale (`0` padding)**
+
+---
+
+## Timeline Pengerjaan Tim (4 Minggu: 9 Des 2026 – 5 Jan 2027)
+
+| Minggu | Periode | Fokus Utama | Tugas Utama per Anggota | Target / Deliverable |
+| :--- | :--- | :--- | :--- | :--- |
+| **Minggu 1** | **9–15 Des 2026** | **Spesifikasi Sistem & Model AI** | • **Member 1:** Fiksasi kontrak `4×4` Grayscale `INT8` (`0` padding), komparasi 4 kandidat model, fiksasi model utama **`cnn_pad0`**, dan ekspor final `exports/`.<br>• **Member 2 & 3:** Review kontrak port ROM (`weights_rom.v`) dan format test vector. | • Spesifikasi sistem final<br>• Folder `exports/` siap diintegrasikan |
+| **Minggu 2** | **16–22 Des 2026** | **Desain RTL (`cnn_top.v`) & Simulasi Behavioral** | • **Member 2:** Membuat `cnn_top.v` (MSB flip, `Conv1 3×3 pad=0`, MAC `INT24`, `ReLU + >>> 7`, `FC1`, `ArgMax`) + instansiasi 4 ROM dari `exports/weights_rom.v`, lalu testbench `iverilog`/Vivado.<br>• **Member 1:** Pendampingan debug layer `img_XX_l1.hex` bila ada selisih logit. | • `cnn_top.v` selesai<br>• Simulasi behavioral **0 mismatch** pada 20/20 test vector |
+| **Minggu 3** | **23–29 Des 2026** | **FPGA Spartan-7 & ASIC LibreLane (`sky130A`)** | • **Member 2:** Sintesis, implementasi, dan uji hardware di board **AMD Spartan-7 (`XC7S25CSGA225-1`)**.<br>• **Member 3:** Setup `config.json` LibreLane (`cnn_top.v` + `weights_rom.v`) dan jalankan flow `Synthesis → Floorplan → Placement → CTS → Routing`. | • Bitstream & uji FPGA Spartan-7<br>• Layout `sky130A` **DRC 0 & LVS clean** |
+| **Minggu 4** | **30 Des 2026 – 5 Jan 2027** | **Gate-Level Simulation (GLS), PPA & Laporan** | • **Member 2 & 3:** Jalankan **GLS** pada netlist hasil P&R `sky130A` memakai 20 test vector.<br>• **Semua Member:** Rekap data PPA final (Area, Timing/Fmax, Power), grafik hasil, dan finalisasi laporan/slide LSI Design Contest. | • Netlist ASIC lulus **GLS bit-exact**<br>• Laporan & dek presentasi final siap |
 
 ---
 
@@ -17,20 +28,20 @@
 
 ---
 
-## 4 Arsitektur Model Terbaik (`4×4` Grayscale, `0` Padding, `INT8` RTL-Ready)
+## 4 Arsitektur Model yang Diuji (`4×4` Grayscale, `0` Padding, 60 Epochs)
 
-| `--arch` | Algoritma / Topologi | Layer 1 (`ReLU` + `>>> SHIFT_L1`) | `FC1` Output | Parameter | MACs / Gambar |
-| :--- | :--- | :--- | :---: | :---: | :---: |
-| **`cnn_pad0`** *(default)* | TinyCNN `3×3` | `Conv2d(1→8, 3×3, pad=0)` → `2×2×8` (`32`) | `32 → 4` | **212** | **416** |
-| **`cnn_wide`** | Wide-Filter CNN `3×3` | `Conv2d(1→16, 3×3, pad=0)` → `2×2×16` (`64`) | `64 → 4` | **420** | **832** |
-| **`cnn_2x2`** | Fine-Spatial CNN `2×2` | `Conv2d(1→16, 2×2, pad=0)` → `3×3×16` (`144`) | `144 → 4` | **660** | **1.152** |
-| **`mlp_2layer`** | 2-Layer MLP | `Flatten(16)` → `Linear(16→32)` | `32 → 4` | **676** | **640** |
+| `--arch` | Topologi | Params | MACs | Val Acc (FP32) | Test Acc (FP32) | Test Acc (INT8) | Drop | Macro-F1 (INT8) | `SHIFT_L1` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`cnn_pad0`** *(Utama)* | `Conv1(3×3, 1→8, pad=0) → Flat(32) → FC(32→4)` | **212** | **416** | 48.55% | 47.62% | 47.42% | +0.20% | 46.54% | 7 |
+| **`cnn_wide`** | `Conv1(3×3, 1→16, pad=0) → Flat(64) → FC(64→4)` | 420 | 832 | 49.45% | 49.30% | 49.35% | **-0.05%** | 48.74% | 7 |
+| **`cnn_2x2`** | `Conv1(2×2, 1→16, pad=0) → Flat(144) → FC(144→4)` | 660 | 1,152 | 50.45% | 49.38% | 49.30% | +0.08% | 48.63% | 7 |
+| **`mlp_2layer`** | `Flatten(16) → FC(16→32) → FC(32→4)` | 676 | 640 | **50.90%** | **50.02%** | **49.83%** | +0.20% | **49.18%** | 7 |
 
 ---
 
 ## Preview Dataset (`32×32 RGB` Asli vs `4×4 Grayscale` Hardware)
 
-Dataset menggunakan 4 kelas dari CIFAR-10 (`Cat`, `Dog`, `Deer`, `Horse` — 24.000 gambar total: 18.000 train, 2.000 val, 4.000 test) yang di-downsample dengan hardware `8×8` block average (`>> 6`) ke `4×4` grayscale `INT8`:
+Dataset menggunakan 4 kelas dari CIFAR-10 (`Cat`, `Dog`, `Deer`, `Horse` — 24.000 gambar total: 18.000 train, 2.000 val, 4.000 test):
 
 | Original CIFAR-10 (`32×32 RGB`) | Hardware Preprocessed (`4×4 Grayscale`) |
 | :---: | :---: |
@@ -45,16 +56,7 @@ Dataset menggunakan 4 kelas dari CIFAR-10 (`Cat`, `Dog`, `Deer`, `Horse` — 24.
 
 ---
 
-## Hasil Evaluasi & Perbandingan 4 Model (`4×4` Grayscale, `0` Padding, 60 Epochs)
-
-| Model (`--arch`) | Params | MACs | Val Acc (FP32) | Test Acc (FP32) | Test Acc (INT8) | Drop | Macro-F1 (INT8) | `SHIFT_L1` |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`cnn_pad0`** (`3×3, 1→8`) | **212** | **416** | 48.55% | 47.62% | 47.42% | +0.20% | 46.54% | 7 |
-| **`cnn_wide`** (`3×3, 1→16`) | 420 | 832 | 49.45% | 49.30% | 49.35% | **-0.05%** | 48.74% | 7 |
-| **`cnn_2x2`** (`2×2, 1→16`) | 660 | 1,152 | 50.45% | 49.38% | 49.30% | +0.08% | 48.63% | 7 |
-| **`mlp_2layer`** (`16→32→4`) | 676 | 640 | **50.90%** | **50.02%** | **49.83%** | +0.20% | **49.18%** | 7 |
-
-### Detail Golden Model Terpilih di `exports/` (`cnn_pad0` — `47.42%` INT8, `212` Params, `416` MACs)
+## Detail Golden Model Aktif di `exports/` (`cnn_pad0` — `47.42%` INT8)
 
 - **FP32 ↔ INT8 Prediction Agreement:** `98.18%` (`SHIFT_L1 = 7`)
 - **INT24 Max `|acc|` (Test Split):** `l1 = 26,677`, `fc1 = 33,116` (limit `8,388,607`, **0 overflow**)
@@ -81,63 +83,182 @@ Dataset menggunakan 4 kelas dari CIFAR-10 (`Cat`, `Dog`, `Deer`, `Horse` — 24.
 
 ---
 
-## Exported Artifacts (`exports/`)
+## Panduan Pengerjaan & Integrasi per Anggota Tim
 
-- `exports/weights_rom.v` — Pure Verilog-2005 combinational ROM modules (`case (addr)`):
-  - `conv1_weights_rom` / `l1_weights_rom` (signed 8-bit)
-  - `conv1_biases_rom` / `l1_biases_rom` (signed 24-bit)
-  - `fc1_weights_rom` (signed 8-bit): `addr = oc*fc_in + ic` (`CHW` flatten)
-  - `fc1_biases_rom` (signed 24-bit): `addr = oc`
-- `exports/model_params.json` — Architecture spec, quantization scales, `SHIFT_L1`, test accuracy, confusion matrix, and vector manifest.
-- `exports/test_vectors/test_img_00.hex` .. `test_img_19.hex` — 20 balanced test images (5 per class), **16 lines** of 2-digit uppercase two's-complement hex (row-major `4×4`).
-- `exports/test_vectors/golden_out.hex` — 20 lines of 25-char hex (`100-bit` word for `$readmemh`):
-  `{2'b00, class_id[1:0], logit0[23:0], logit1[23:0], logit2[23:0], logit3[23:0]}`
-- `exports/test_vectors/layer_dumps/img_XX_l1.hex` — Intermediate `CHW`-ordered 2-digit hex dumps for Layer 1 (`ReLU + >>> SHIFT_L1`) RTL step-by-step verification.
+> **Penting:** **Member 2** & **Member 3** tidak perlu menjalankan Python atau training ulang. Cukup ambil seluruh file di folder [`exports/`](exports/).
 
----
+### 1. Member 1 — AI Model & Verification Lead (Sudah Siap / Pemeliharaan)
 
-## Quick Start (Local Terminal & Google Colab)
-
-Pilih salah satu dari 4 arsitektur (`cnn_pad0`, `cnn_wide`, `cnn_2x2`, atau `mlp_2layer`):
-
+Jika suatu saat ingin melatih ulang atau mengganti model di `exports/`:
 ```bash
 python src/train.py --arch cnn_pad0 --no-download --epochs 60
 python src/export_artifacts.py --no-download
 python src/verify_pipeline.py --no-download
 python src/evaluate_metrics.py
 ```
-
-*(Checkpoint tiap arsitektur juga tersimpan otomatis di `checkpoints/<arch>_folded.pt`.)*
-
-### Google Colab
-Open `notebooks/cnn_pipeline_colab.ipynb` in Colab (from the repository folder) and run all cells.
+**Checklist Member 1 untuk membantu tim:**
+- Pastikan [`exports/weights_rom.v`](exports/weights_rom.v) dan [`exports/test_vectors/`](exports/test_vectors/) sinkron di GitHub.
+- Bantu Member 2 mencocokkan nilai intermediate `Conv1` dengan `exports/test_vectors/layer_dumps/img_XX_l1.hex` jika hasil RTL masih berbeda dari `golden_out.hex`.
 
 ---
 
-## Step-by-Step Team Integration Guide (RTL & LibreLane `sky130A`)
+### 2. Member 2 — Desain RTL (`cnn_top.v`), Testbench & FPGA Spartan-7
 
-Tim (**Member 2** & **Member 3**) cukup menggunakan isi folder `exports/` tanpa perlu menjalankan ulang skrip Python.
+#### Langkah 1: Salin File dari `exports/` ke Project RTL / Vivado
+Salin file berikut ke direktori project RTL Anda:
+- [`exports/weights_rom.v`](exports/weights_rom.v) — berisi 4 modul ROM Verilog-2005 murni (tanpa `$readmemh` bobot dan tanpa SRAM macro).
+- [`exports/test_vectors/test_img_00.hex`](exports/test_vectors/test_img_00.hex) s/d `test_img_19.hex` — 20 gambar uji (`16` baris/file, 2-digit hex `INT8` row-major `4×4`).
+- [`exports/test_vectors/golden_out.hex`](exports/test_vectors/golden_out.hex) — 20 baris output ekspektasi (`25` karakter hex = `100-bit`).
+- [`exports/test_vectors/layer_dumps/img_00_l1.hex`](exports/test_vectors/layer_dumps/img_00_l1.hex) s/d `img_19_l1.hex` — output `Conv1` (`32` baris/file, urutan `CHW`) untuk debug tahap demi tahap.
 
-### A. Member 2 — Integrasi & Verifikasi RTL (`cnn_top.v`)
+#### Langkah 2: Instansiasi ke-4 Modul ROM di `cnn_top.v` (Siap Copy-Paste)
+```verilog
+// Wire alamat & data sesuai exports/weights_rom.v (cnn_pad0, 212 params)
+wire [6:0] c1_w_addr;   // oc*9 + kr*3 + kc  (0..71)
+wire signed [7:0]  c1_w_data;
+wire [2:0] c1_b_addr;   // oc               (0..7)
+wire signed [23:0] c1_b_data;
 
-1. **Salin/Include File dari `exports/`:**
-   - Tambahkan `exports/weights_rom.v` ke project RTL Anda bersama `cnn_top.v`.
-   - Seluruh parameter sudah berbentuk ROM kombinasional Verilog-2005 (`always @(*) case (addr)`).
-2. **Instansiasi 4 Modul ROM:**
-   - `conv1_weights_rom` (atau `l1_weights_rom` untuk `mlp_2layer`), output `signed [7:0]`
-   - `conv1_biases_rom` (atau `l1_biases_rom`), output `signed [23:0]`
-   - `fc1_weights_rom`, output `signed [7:0]`
-   - `fc1_biases_rom`, output `signed [23:0]`
-3. **Samakan Konstanta Shift & Aritmetika Fixed-Point:**
-   Sesuai header `exports/weights_rom.v` dan `exports/model_params.json`:
-   - **Input Pixel:** `uint8` `[0, 255]` → `signed [7:0]` via flip MSB (`{~pixel_in[7], pixel_in[6:0]}`).
-   - **Layer 1 (`pad=0` / Valid):** Akumulator `signed [23:0]` (`bias + MAC`) → ReLU (`acc <= 0 ? 0 : acc`) → `acc >>> SHIFT_L1` → clamp ke `[0, 127]` (`INT8`).
-   - **Flatten (`CHW`) → FC1 & ArgMax:** Keluarkan 4 logit `signed [23:0]` dan pilih index terbesar (tie-break ke index terkecil `0..3`).
-4. **Verifikasi Bit-Exact di Testbench:**
-   - Muat `exports/test_vectors/test_img_00.hex` .. `test_img_19.hex` (`16` baris `4×4`) dan `exports/test_vectors/golden_out.hex` menggunakan `$readmemh`.
-   - Bandingkan output Layer 1 RTL terhadap `exports/test_vectors/layer_dumps/img_XX_l1.hex` (`CHW`) sampai **0 mismatch**.
+wire [6:0] fc_w_addr;   // oc*32 + ic       (0..127)
+wire signed [7:0]  fc_w_data;
+wire [1:0] fc_b_addr;   // oc               (0..3)
+wire signed [23:0] fc_b_data;
 
-### B. Member 3 — Implementasi ASIC di LibreLane (`sky130A`)
+conv1_weights_rom u_c1_w (.addr(c1_w_addr), .data(c1_w_data));
+conv1_biases_rom  u_c1_b (.addr(c1_b_addr), .data(c1_b_data));
+fc1_weights_rom   u_fc_w (.addr(fc_w_addr), .data(fc_w_data));
+fc1_biases_rom    u_fc_b (.addr(fc_b_addr), .data(fc_b_data));
+```
 
-1. **Tambahkan `weights_rom.v` ke `config.json` LibreLane** bersama `cnn_top.v` (tanpa SRAM macro).
-2. **Jalankan flow hingga DRC 0 & LVS clean**, lalu lakukan **Gate-Level Simulation (GLS)** memakai `exports/test_vectors/`.
+#### Langkah 3: Aturan Aritmetika Fixed-Point di `cnn_top.v` (`cnn_pad0`)
+Pastikan urutan perhitungan di RTL sama persis dengan Golden Model Python:
+1. **Input Pixel (opsional bila input masih `uint8 [0..255]`):**
+   Jika dari kamera/wrapper masih `uint8`, ubah ke `INT8 [-128..127]` dengan membalik MSB:
+   ```verilog
+   wire signed [7:0] pixel_int8 = {~pixel_in[7], pixel_in[6:0]};
+   ```
+   *(Catatan: isi `test_img_XX.hex` sudah berbentuk `INT8` bertanda `[-128..127]`.)*
+2. **`Conv1` (`4×4×1 → 2×2×8`, `kernel 3×3`, `padding = 0` / Valid):**
+   - Loop `oc = 0..7`, `r = 0..1`, `c = 0..1`:
+     - Mulai `acc = {{...}, c1_b_data}` (`signed [23:0]`, atau akumulasi lebar `signed [31:0]` lalu saturasi ke `INT24`).
+     - Untuk `kr = 0..2`, `kc = 0..2`: `acc = acc + img[r+kr][c+kc] * c1_w_data` (`addr = oc*9 + kr*3 + kc`).
+     - **ReLU & Arithmetic Right Shift (`SHIFT_L1 = 7`):**
+       ```verilog
+       // Wajib pakai >>> (arithmetic shift) pada tipe signed!
+       wire signed [23:0] shifted = (acc <= 24'sd0) ? 24'sd0 : (acc >>> 7);
+       wire signed [7:0]  act_out = (shifted > 24'sd127) ? 8'sd127 : shifted[7:0];
+       ```
+     - Simpan `act_out` pada indeks `CHW`: `ic = (oc * 2 + r) * 2 + c` (`0..31`).
+3. **`FC1` (`32 → 4`) & `ArgMax`:**
+   - Loop `oc = 0..3`:
+     - Mulai `acc_fc = fc_b_data` (`addr = oc`).
+     - Untuk `ic = 0..31`: `acc_fc = acc_fc + flat[ic] * fc_w_data` (`addr = oc*32 + ic`).
+     - Keluarkan 4 logit `signed [23:0]` (`logit0..logit3`).
+   - **ArgMax:** pilih `oc` dengan nilai logit terbesar; jika seri (*tie*), pilih indeks terkecil (`0` → `1` → `2` → `3`).
+
+#### Langkah 4: Cara Verifikasi di Testbench (`$readmemh`) & Uji Spartan-7
+```verilog
+reg signed [7:0] img_mem [0:15];
+reg [99:0] golden_mem [0:19]; // 25 char hex = 100 bit
+
+initial begin
+    $readmemh("exports/test_vectors/golden_out.hex", golden_mem);
+    $readmemh("exports/test_vectors/test_img_00.hex", img_mem);
+    // Unpack baris ke-i:
+    // exp_class = golden_mem[i][97:96];
+    // exp_l0    = golden_mem[i][95:72];
+    // exp_l1    = golden_mem[i][71:48];
+    // exp_l2    = golden_mem[i][47:24];
+    // exp_l3    = golden_mem[i][23:0];
+end
+```
+- **Simulasi cepat di terminal (Icarus Verilog):**
+  ```bash
+  iverilog -o sim.vvp cnn_top.v exports/weights_rom.v tb_cnn_top.v
+  vvp sim.vvp
+  ```
+- **Target Sukses Behavioral Simulation:** **20/20** gambar uji menghasilkan `class_id` dan keempat `logit[23:0]` yang **sama persis (0 mismatch)** dengan `golden_out.hex`.
+- **Implementasi FPGA (AMD Vivado — Spartan-7 `XC7S25CSGA225-1`):**
+  1. Buat RTL Project di Vivado dengan target part `xc7s25csga225-1`.
+  2. Tambahkan `cnn_top.v`, `weights_rom.v`, wrapper I/O (misal UART/LED/7-seg), dan file `.xdc` pin constraint.
+  3. Jalankan *Behavioral Simulation* → *Run Synthesis* → *Run Implementation* → *Generate Bitstream*, lalu catat utilization (LUT, FF, DSP) dan *WNS / Fmax* untuk laporan.
+
+---
+
+### 3. Member 3 — Implementasi ASIC LibreLane (`sky130A`) & Gate-Level Simulation (GLS)
+
+#### Langkah 1: Siapkan Folder Proyek LibreLane
+Salin `cnn_top.v` (yang sudah lulus testbench Member 2) dan `exports/weights_rom.v` ke folder `src/` proyek LibreLane Anda, lalu buat `config.json`:
+
+```json
+{
+  "DESIGN_NAME": "cnn_top",
+  "VERILOG_FILES": [
+    "dir::src/cnn_top.v",
+    "dir::src/weights_rom.v"
+  ],
+  "PDK": "sky130A",
+  "STD_CELL_LIBRARY": "sky130_fd_sc_hd",
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 20.0,
+  "FP_CORE_UTIL": 45
+}
+```
+*(Sesuaikan nama `"CLOCK_PORT"` dengan port clock di `cnn_top.v`, dan atur `"CLOCK_PERIOD"` dalam ns — misal `20.0` ns = 50 MHz — atau `"FP_CORE_UTIL"` bila routing padat.)*
+
+#### Langkah 2: Jalankan Flow LibreLane (`sky130A`) Tanpa SRAM Macro
+- Karena `weights_rom.v` memakai `case (addr)` Verilog-2005 murni, Yosys otomatis mensintesis seluruh bobot & bias menjadi standard cell `sky130_fd_sc_hd` (tidak perlu SRAM compiler, macro LEF/LIB, atau konfigurasi PDN macro).
+- Masuk ke environment Nix LibreLane lalu jalankan flow klasik:
+  ```bash
+  nix-shell
+  librelane config.json
+  ```
+- **Target Signoff:** Periksa laporan akhir di folder `runs/<run_tag>/final/` dan pastikan:
+  - **Magic DRC = 0 errors**
+  - **Netgen LVS = Clean (0 mismatch)**
+  - **STA (Setup & Hold Slack) >= 0** (tidak ada timing violation)
+  - Catat total **Die Area / Core Area (`µm²`)**, jumlah standard cell, **Fmax**, dan estimasi **Total Power (`mW`)** untuk laporan PPA.
+
+#### Langkah 3: Gate-Level Simulation (GLS)
+Jalankan ulang testbench Member 2 menggunakan netlist hasil sintesis/P&R (`runs/.../final/nl/cnn_top.nl.v`) bersama model cell `sky130_fd_sc_hd.v`:
+```bash
+iverilog -DFUNCTIONAL -DSIM -o gls.vvp \
+  $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/verilog/primitives.v \
+  $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/verilog/sky130_fd_sc_hd.v \
+  final/nl/cnn_top.nl.v tb_cnn_top.v
+vvp gls.vvp
+```
+*(Target: tetap **0 mismatch** pada seluruh 20 test vector `golden_out.hex`.)*
+
+---
+
+## Referensi Belajar & Repo Publik (GitHub, Docs & YouTube)
+
+### Untuk Member 2 (Verilog CNN Accelerator, Testbench & Vivado Spartan-7)
+- **GitHub — Serial MAC CNN Accelerator + PyTorch Golden Model:**  
+  https://github.com/ramansh007/fpga-cnn-accelerator *(contoh arsitektur 1-MAC serial, fixed-point INT8, & verifikasi vs Python golden model)*
+- **GitHub — Synthesizable CNN Verilog di Xilinx 7-Series FPGA (Q1.7 Fixed-Point):**  
+  https://github.com/mjao1/cnn-fpga
+- **GitHub — Sliding Window & Buffer CNN di Vivado:**  
+  https://github.com/foodinsect/MNIST-CNN-FPGA
+- **Latihan Interaktif Verilog HDL:**  
+  https://hdlbits.01xz.net/
+- **Video Tutorial YouTube (Kata Kunci Pencarian Langsung):**
+  - [Vivado Simulator and Test Bench in Verilog](https://www.youtube.com/results?search_query=Vivado+simulator+and+test+bench+in+verilog)
+  - [First Verilog Program with FPGA Xilinx Spartan 7](https://www.youtube.com/results?search_query=First+verilog+program+with+FPGA+Xilinx+Spartan+7)
+  - [Icarus Verilog & GTKWave Testbench Tutorial](https://www.youtube.com/results?search_query=Icarus+Verilog+gtkwave+testbench+tutorial)
+  - [CNN Accelerator Verilog FPGA Tutorial](https://www.youtube.com/results?search_query=CNN+accelerator+Verilog+FPGA+tutorial)
+
+### Untuk Member 3 (LibreLane / OpenLane `sky130A` & GLS)
+- **GitHub Resmi LibreLane (RTL-to-GDSII Flow):**  
+  https://github.com/librelane/librelane
+- **Dokumentasi Resmi & Getting Started LibreLane (`sky130A`):**  
+  https://librelane.readthedocs.io/
+- **GitHub Template Proyek Sky130 (Referensi Struktur ASIC):**  
+  https://github.com/chipfoundry/caravel_user_project
+- **GitHub Legacy OpenLane (Referensi Flow & Script Tambahan):**  
+  https://github.com/efabless/openlane
+- **Video Tutorial YouTube (Kata Kunci Pencarian Langsung):**
+  - [Getting Started with LibreLane for Open-Source Physical Design](https://www.youtube.com/results?search_query=LibreLane+sky130+tutorial)
+  - [OpenLane Sky130 RTL-to-GDSII Walkthrough](https://www.youtube.com/results?search_query=OpenLane+sky130+flow+walkthrough)
+  - [Gate Level Simulation Icarus Verilog Sky130](https://www.youtube.com/results?search_query=gate+level+simulation+iverilog+sky130)
