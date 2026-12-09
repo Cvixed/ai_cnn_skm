@@ -119,8 +119,15 @@ module tb_cnn_full4k;
                 cm[true_lbl][pred_class] = cm[true_lbl][pred_class] + 1;
             end
 
-            if ((i + 1) % 1000 == 0)
-                $display("  Processed %0d / %0d images...", i + 1, NUM_IMAGES);
+            if ((i + 1) % 400 == 0) begin
+                $display(
+                    "[RTL %04d/%04d] golden_match=%0d/%0d (%0.2f%%) | rtl_acc=%0.2f%% (%0d/%0d) | timeouts=%0d | latency=%0d cyc",
+                    i + 1, NUM_IMAGES,
+                    match_golden, i + 1, (match_golden * 100.0) / (i + 1),
+                    (correct_true * 100.0) / (i + 1), correct_true, i + 1,
+                    timeouts, cyc_cnt
+                );
+            end
         end
 
         $display("======================================================================");
