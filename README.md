@@ -176,15 +176,15 @@ initial begin
     // exp_l3    = golden_mem[i][23:0];
 end
 ```
-- **Simulasi cepat di terminal (Icarus Verilog):**
+- **Simulasi cepat di terminal (Icarus Verilog, sudah ada [`rtl/tb_cnn_top.v`](rtl/tb_cnn_top.v)):**
   ```bash
-  iverilog -o sim.vvp cnn_top.v exports/weights_rom.v tb_cnn_top.v
+  iverilog -o sim.vvp rtl/cnn_top.v rtl/conv_layer_4x4.v rtl/conv3x3.v rtl/fc_argmax.v rtl/mac.v rtl/relu.v rtl/weights_rom.v rtl/tb_cnn_top.v
   vvp sim.vvp
   ```
-- **Target Sukses Behavioral Simulation:** **20/20** gambar uji menghasilkan `class_id` dan keempat `logit[23:0]` yang **sama persis (0 mismatch)** dengan `golden_out.hex`.
+- **Target Sukses Behavioral Simulation:** **20/20** gambar uji menghasilkan `pred_class` dan seluruh 32 output `Conv1` yang **sama persis (0 mismatch)** dengan `golden_out.hex` & `img_XX_conv1.hex`.
 - **Implementasi FPGA (Intel Quartus Prime — Terasic DE1-SoC `5CSEMA5F31C6`):**
   1. Buat New Project di **Quartus Prime Lite** (pastikan family **Cyclone V** terinstal) dan pilih device **`5CSEMA5F31C6`**.
-  2. Tambahkan `cnn_top.v`, `exports/weights_rom.v`, dan modul wrapper I/O DE1-SoC (`CLOCK_50`, `SW`, `KEY`, `LEDR`, `HEX0..HEX5`, atau UART/HPS sesuai desain).
+  2. Tambahkan seluruh file RTL dari `rtl/` (`cnn_top.v`, `conv_layer_4x4.v`, `conv3x3.v`, `fc_argmax.v`, `mac.v`, `relu.v`, `weights_rom.v`) dan modul wrapper I/O DE1-SoC (`CLOCK_50`, `SW`, `KEY`, `LEDR`, `HEX0..HEX5`, atau UART/HPS sesuai desain).
   3. Import pin assignment DE1-SoC (`.qsf` / `.tcl` untuk `5CSEMA5F31C6`) lewat **Pin Planner** atau *Tcl Scripts*.
   4. Jalankan **Analysis & Synthesis** → **Fitter (Place & Route)** → **Assembler** → **Program Device (USB-Blaster)** dengan file `.sof`, lalu catat penggunaan **ALM, Register, DSP, dan Fmax** dari *Compilation Report* & *Timing Analyzer* untuk laporan.
 
@@ -193,14 +193,19 @@ end
 ### 3. Member 3 — Implementasi ASIC LibreLane (`sky130A`) & Gate-Level Simulation (GLS)
 
 #### Langkah 1: Siapkan Folder Proyek LibreLane
-Salin `cnn_top.v` (yang sudah lulus testbench Member 2) dan `exports/weights_rom.v` ke folder `src/` proyek LibreLane Anda, lalu buat `config.json`:
+Gunakan seluruh modul RTL di [`rtl/`](rtl/) (`cnn_top.v`, `conv_layer_4x4.v`, `conv3x3.v`, `fc_argmax.v`, `mac.v`, `relu.v`, `weights_rom.v`), lalu buat `config.json`:
 
 ```json
 {
   "DESIGN_NAME": "cnn_top",
   "VERILOG_FILES": [
-    "dir::src/cnn_top.v",
-    "dir::src/weights_rom.v"
+    "dir::rtl/cnn_top.v",
+    "dir::rtl/conv_layer_4x4.v",
+    "dir::rtl/conv3x3.v",
+    "dir::rtl/fc_argmax.v",
+    "dir::rtl/mac.v",
+    "dir::rtl/relu.v",
+    "dir::rtl/weights_rom.v"
   ],
   "PDK": "sky130A",
   "STD_CELL_LIBRARY": "sky130_fd_sc_hd",
@@ -225,12 +230,12 @@ Salin `cnn_top.v` (yang sudah lulus testbench Member 2) dan `exports/weights_rom
   - Catat total **Die Area / Core Area (`µm²`)**, jumlah standard cell, **Fmax**, dan estimasi **Total Power (`mW`)** untuk laporan PPA.
 
 #### Langkah 3: Gate-Level Simulation (GLS)
-Jalankan ulang testbench Member 2 menggunakan netlist hasil sintesis/P&R (`runs/.../final/nl/cnn_top.nl.v`) bersama model cell `sky130_fd_sc_hd.v`:
+Jalankan ulang [`rtl/tb_cnn_top.v`](rtl/tb_cnn_top.v) menggunakan netlist hasil sintesis/P&R (`runs/.../final/nl/cnn_top.nl.v`) bersama model cell `sky130_fd_sc_hd.v` dan flag `-DGLS`:
 ```bash
-iverilog -DFUNCTIONAL -DSIM -o gls.vvp \
+iverilog -DFUNCTIONAL -DSIM -DGLS -o gls.vvp \
   $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/verilog/primitives.v \
   $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/verilog/sky130_fd_sc_hd.v \
-  final/nl/cnn_top.nl.v tb_cnn_top.v
+  final/nl/cnn_top.nl.v rtl/tb_cnn_top.v
 vvp gls.vvp
 ```
 *(Target: tetap **0 mismatch** pada seluruh 20 test vector `golden_out.hex`.)*
