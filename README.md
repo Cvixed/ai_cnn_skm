@@ -1,7 +1,7 @@
 # 4×4 Grayscale 4-Class CNN (`cnn_pad0`) — INT8 Quantization, RTL & ASIC Pipeline
 
 **Model Utama (`exports/`):** `cnn_pad0` (`Conv1 3×3, 1→8, pad=0 → Flatten(32) → FC1(32→4)`, **212 parameter**, **416 MACs/gambar**)  
-**Target Hardware:** AMD Spartan-7 (`XC7S25CSGA225-1` / ZERO7) & SkyWater 130nm ASIC (`sky130A`)  
+**Target Hardware:** Intel/Terasic DE1-SoC (`Cyclone V 5CSEMA5F31C6` / Quartus Prime) & SkyWater 130nm ASIC (`sky130A`)  
 **Application:** 4-Class CIFAR-10 Subset (`0: Cat`, `1: Dog`, `2: Deer`, `3: Horse`) at **`4×4` Grayscale (`0` padding)**
 
 ---
@@ -11,9 +11,9 @@
 | Minggu | Periode | Fokus Utama | Tugas Utama per Anggota | Target / Deliverable |
 | :--- | :--- | :--- | :--- | :--- |
 | **Minggu 1** | **9–15 Des 2026** | **Spesifikasi Sistem & Model AI** | • **Member 1:** Fiksasi kontrak `4×4` Grayscale `INT8` (`0` padding), komparasi 4 kandidat model, fiksasi model utama **`cnn_pad0`**, dan ekspor final `exports/`.<br>• **Member 2 & 3:** Review kontrak port ROM (`weights_rom.v`) dan format test vector. | • Spesifikasi sistem final<br>• Folder `exports/` siap diintegrasikan |
-| **Minggu 2** | **16–22 Des 2026** | **Desain RTL (`cnn_top.v`) & Simulasi Behavioral** | • **Member 2:** Membuat `cnn_top.v` (MSB flip, `Conv1 3×3 pad=0`, MAC `INT24`, `ReLU + >>> 7`, `FC1`, `ArgMax`) + instansiasi 4 ROM dari `exports/weights_rom.v`, lalu testbench `iverilog`/Vivado.<br>• **Member 1:** Pendampingan debug layer `img_XX_l1.hex` bila ada selisih logit. | • `cnn_top.v` selesai<br>• Simulasi behavioral **0 mismatch** pada 20/20 test vector |
-| **Minggu 3** | **23–29 Des 2026** | **FPGA Spartan-7 & ASIC LibreLane (`sky130A`)** | • **Member 2:** Sintesis, implementasi, dan uji hardware di board **AMD Spartan-7 (`XC7S25CSGA225-1`)**.<br>• **Member 3:** Setup `config.json` LibreLane (`cnn_top.v` + `weights_rom.v`) dan jalankan flow `Synthesis → Floorplan → Placement → CTS → Routing`. | • Bitstream & uji FPGA Spartan-7<br>• Layout `sky130A` **DRC 0 & LVS clean** |
-| **Minggu 4** | **30 Des 2026 – 5 Jan 2027** | **Gate-Level Simulation (GLS), PPA & Laporan** | • **Member 2 & 3:** Jalankan **GLS** pada netlist hasil P&R `sky130A` memakai 20 test vector.<br>• **Semua Member:** Rekap data PPA final (Area, Timing/Fmax, Power), grafik hasil, dan finalisasi laporan/slide LSI Design Contest. | • Netlist ASIC lulus **GLS bit-exact**<br>• Laporan & dek presentasi final siap |
+| **Minggu 2** | **16–22 Des 2026** | **Desain RTL (`cnn_top.v`) & Simulasi Behavioral** | • **Member 2:** Membuat `cnn_top.v` (MSB flip, `Conv1 3×3 pad=0`, MAC `INT24`, `ReLU + >>> 7`, `FC1`, `ArgMax`) + instansiasi 4 ROM dari `exports/weights_rom.v`, lalu testbench `iverilog`/Questa/ModelSim.<br>• **Member 1:** Pendampingan debug layer `img_XX_l1.hex` bila ada selisih logit. | • `cnn_top.v` selesai<br>• Simulasi behavioral **0 mismatch** pada 20/20 test vector |
+| **Minggu 3** | **23–29 Des 2026** | **FPGA DE1-SoC (Quartus) & ASIC LibreLane (`sky130A`)** | • **Member 2:** Sintesis, pin assignment (`.qsf`/`.tcl`), kompilasi `.sof`, dan uji hardware di board **Intel DE1-SoC (`5CSEMA5F31C6`)** via **Quartus Prime**.<br>• **Member 3:** Setup `config.json` LibreLane (`cnn_top.v` + `weights_rom.v`) dan jalankan flow `Synthesis → Floorplan → Placement → CTS → Routing`. | • Bitstream `.sof` & uji FPGA DE1-SoC<br>• Layout `sky130A` **DRC 0 & LVS clean** |
+| **Minggu 4** | **30 Des 2026 – 5 Jan 2027** | **Gate-Level Simulation (GLS), PPA & Laporan** | • **Member 2 & 3:** Jalankan **GLS** pada netlist hasil P&R `sky130A` memakai 20 test vector.<br>• **Semua Member:** Rekap data PPA final (Area, Timing/Fmax, Power dari `sky130A` & Quartus), grafik hasil, dan finalisasi laporan/slide LSI Design Contest. | • Netlist ASIC lulus **GLS bit-exact**<br>• Laporan & dek presentasi final siap |
 
 ---
 
@@ -102,9 +102,9 @@ python src/evaluate_metrics.py
 
 ---
 
-### 2. Member 2 — Desain RTL (`cnn_top.v`), Testbench & FPGA Spartan-7
+### 2. Member 2 — Desain RTL (`cnn_top.v`), Testbench & FPGA Intel DE1-SoC (Quartus Prime)
 
-#### Langkah 1: Salin File dari `exports/` ke Project RTL / Vivado
+#### Langkah 1: Salin File dari `exports/` ke Project RTL / Quartus Prime
 Salin file berikut ke direktori project RTL Anda:
 - [`exports/weights_rom.v`](exports/weights_rom.v) — berisi 4 modul ROM Verilog-2005 murni (tanpa `$readmemh` bobot dan tanpa SRAM macro).
 - [`exports/test_vectors/test_img_00.hex`](exports/test_vectors/test_img_00.hex) s/d `test_img_19.hex` — 20 gambar uji (`16` baris/file, 2-digit hex `INT8` row-major `4×4`).
@@ -156,7 +156,7 @@ Pastikan urutan perhitungan di RTL sama persis dengan Golden Model Python:
      - Keluarkan 4 logit `signed [23:0]` (`logit0..logit3`).
    - **ArgMax:** pilih `oc` dengan nilai logit terbesar; jika seri (*tie*), pilih indeks terkecil (`0` → `1` → `2` → `3`).
 
-#### Langkah 4: Cara Verifikasi di Testbench (`$readmemh`) & Uji Spartan-7
+#### Langkah 4: Cara Verifikasi di Testbench (`$readmemh`) & Uji Intel DE1-SoC (Quartus)
 ```verilog
 reg signed [7:0] img_mem [0:15];
 reg [99:0] golden_mem [0:19]; // 25 char hex = 100 bit
@@ -178,10 +178,11 @@ end
   vvp sim.vvp
   ```
 - **Target Sukses Behavioral Simulation:** **20/20** gambar uji menghasilkan `class_id` dan keempat `logit[23:0]` yang **sama persis (0 mismatch)** dengan `golden_out.hex`.
-- **Implementasi FPGA (AMD Vivado — Spartan-7 `XC7S25CSGA225-1`):**
-  1. Buat RTL Project di Vivado dengan target part `xc7s25csga225-1`.
-  2. Tambahkan `cnn_top.v`, `weights_rom.v`, wrapper I/O (misal UART/LED/7-seg), dan file `.xdc` pin constraint.
-  3. Jalankan *Behavioral Simulation* → *Run Synthesis* → *Run Implementation* → *Generate Bitstream*, lalu catat utilization (LUT, FF, DSP) dan *WNS / Fmax* untuk laporan.
+- **Implementasi FPGA (Intel Quartus Prime — Terasic DE1-SoC `5CSEMA5F31C6`):**
+  1. Buat New Project di **Quartus Prime Lite** (pastikan family **Cyclone V** terinstal) dan pilih device **`5CSEMA5F31C6`**.
+  2. Tambahkan `cnn_top.v`, `exports/weights_rom.v`, dan modul wrapper I/O DE1-SoC (`CLOCK_50`, `SW`, `KEY`, `LEDR`, `HEX0..HEX5`, atau UART/HPS sesuai desain).
+  3. Import pin assignment DE1-SoC (`.qsf` / `.tcl` untuk `5CSEMA5F31C6`) lewat **Pin Planner** atau *Tcl Scripts*.
+  4. Jalankan **Analysis & Synthesis** → **Fitter (Place & Route)** → **Assembler** → **Program Device (USB-Blaster)** dengan file `.sof`, lalu catat penggunaan **ALM, Register, DSP, dan Fmax** dari *Compilation Report* & *Timing Analyzer* untuk laporan.
 
 ---
 
@@ -234,20 +235,23 @@ vvp gls.vvp
 
 ## Referensi Belajar & Repo Publik (GitHub, Docs & YouTube)
 
-### Untuk Member 2 (Verilog CNN Accelerator, Testbench & Vivado Spartan-7)
+### Untuk Member 2 (Verilog CNN Accelerator, Testbench & Intel DE1-SoC Quartus Prime)
+- **GitHub — DE1-SoC (`5CSEMA5F31C6`) Pin Assignments & Top-Level Files:**  
+  https://github.com/sahandKashani/Altera-FPGA-top-level-files *(template `.tcl`/pin assignment siap pakai untuk board DE1-SoC)*
+- **GitHub — Template Verilog Quartus & ModelSim Tutorials:**  
+  https://github.com/erdemtuna/verilog-quartus-tutorials
 - **GitHub — Serial MAC CNN Accelerator + PyTorch Golden Model:**  
   https://github.com/ramansh007/fpga-cnn-accelerator *(contoh arsitektur 1-MAC serial, fixed-point INT8, & verifikasi vs Python golden model)*
-- **GitHub — Synthesizable CNN Verilog di Xilinx 7-Series FPGA (Q1.7 Fixed-Point):**  
+- **GitHub — Synthesizable CNN Verilog di FPGA (Fixed-Point Q1.7):**  
   https://github.com/mjao1/cnn-fpga
-- **GitHub — Sliding Window & Buffer CNN di Vivado:**  
-  https://github.com/foodinsect/MNIST-CNN-FPGA
 - **Latihan Interaktif Verilog HDL:**  
   https://hdlbits.01xz.net/
-- **Video Tutorial YouTube (Kata Kunci Pencarian Langsung):**
-  - [Vivado Simulator and Test Bench in Verilog](https://www.youtube.com/results?search_query=Vivado+simulator+and+test+bench+in+verilog)
-  - [First Verilog Program with FPGA Xilinx Spartan 7](https://www.youtube.com/results?search_query=First+verilog+program+with+FPGA+Xilinx+Spartan+7)
-  - [Icarus Verilog & GTKWave Testbench Tutorial](https://www.youtube.com/results?search_query=Icarus+Verilog+gtkwave+testbench+tutorial)
-  - [CNN Accelerator Verilog FPGA Tutorial](https://www.youtube.com/results?search_query=CNN+accelerator+Verilog+FPGA+tutorial)
+- **Video Tutorial YouTube:**
+  - [Programming DE1-SoC using Quartus Prime](https://www.youtube.com/watch?v=o3oSdKru3cE)
+  - [DE1-SoC Quartus Prime Verilog Tutorial (Pencarian)](https://www.youtube.com/results?search_query=DE1-SoC+Quartus+Prime+Verilog+tutorial)
+  - [Quartus Prime ModelSim / Questa Verilog Simulation (Pencarian)](https://www.youtube.com/results?search_query=Quartus+Prime+ModelSim+Questa+Verilog+simulation+tutorial)
+  - [Icarus Verilog & GTKWave Testbench Tutorial (Pencarian)](https://www.youtube.com/results?search_query=Icarus+Verilog+gtkwave+testbench+tutorial)
+  - [CNN Accelerator Verilog FPGA Tutorial (Pencarian)](https://www.youtube.com/results?search_query=CNN+accelerator+Verilog+FPGA+tutorial)
 
 ### Untuk Member 3 (LibreLane / OpenLane `sky130A` & GLS)
 - **GitHub Resmi LibreLane (RTL-to-GDSII Flow):**  
