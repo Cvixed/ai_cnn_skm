@@ -11,7 +11,7 @@
 | Minggu | Periode | Fokus Utama | Tugas Utama per Anggota | Target / Deliverable |
 | :--- | :--- | :--- | :--- | :--- |
 | **Minggu 1** | **9–15 Des 2026** | **Spesifikasi Sistem & Model AI** | • **Member 1:** Fiksasi kontrak `4×4` Grayscale `INT8` (`0` padding), komparasi 4 kandidat model, fiksasi model utama **`cnn_pad0`**, dan ekspor final `exports/`.<br>• **Member 2 & 3:** Review kontrak port ROM (`weights_rom.v`) dan format test vector. | • Spesifikasi sistem final<br>• Folder `exports/` siap diintegrasikan |
-| **Minggu 2** | **16–22 Des 2026** | **Desain RTL (`cnn_top.v`) & Simulasi Behavioral** | • **Member 2:** Membuat `cnn_top.v` (MSB flip, `Conv1 3×3 pad=0`, MAC `INT24`, `ReLU + >>> 7`, `FC1`, `ArgMax`) + instansiasi 4 ROM dari `exports/weights_rom.v`, lalu testbench `iverilog`/Questa/ModelSim.<br>• **Member 1:** Pendampingan debug layer `img_XX_l1.hex` bila ada selisih logit. | • `cnn_top.v` selesai<br>• Simulasi behavioral **0 mismatch** pada 20/20 test vector |
+| **Minggu 2** | **16–22 Des 2026** | **Desain RTL (`cnn_top.v`) & Simulasi Behavioral** | • **Member 2:** Membuat `cnn_top.v` (MSB flip, `Conv1 3×3 pad=0`, MAC `INT24`, `ReLU + >>> 7`, `FC1`, `ArgMax`) + instansiasi 4 ROM dari `exports/weights_rom.v`, lalu testbench `iverilog`/Questa/ModelSim.<br>• **Member 1:** Pendampingan debug layer `img_XX_conv1.hex` bila ada selisih logit. | • `cnn_top.v` selesai<br>• Simulasi behavioral **0 mismatch** pada 20/20 test vector |
 | **Minggu 3** | **23–29 Des 2026** | **FPGA DE1-SoC (Quartus) & ASIC LibreLane (`sky130A`)** | • **Member 2:** Sintesis, pin assignment (`.qsf`/`.tcl`), kompilasi `.sof`, dan uji hardware di board **Intel DE1-SoC (`5CSEMA5F31C6`)** via **Quartus Prime**.<br>• **Member 3:** Setup `config.json` LibreLane (`cnn_top.v` + `weights_rom.v`) dan jalankan flow `Synthesis → Floorplan → Placement → CTS → Routing`. | • Bitstream `.sof` & uji FPGA DE1-SoC<br>• Layout `sky130A` **DRC 0 & LVS clean** |
 | **Minggu 4** | **30 Des 2026 – 5 Jan 2027** | **Gate-Level Simulation (GLS), PPA & Laporan** | • **Member 2 & 3:** Jalankan **GLS** pada netlist hasil P&R `sky130A` memakai 20 test vector.<br>• **Semua Member:** Rekap data PPA final (Area, Timing/Fmax, Power dari `sky130A` & Quartus), grafik hasil, dan finalisasi laporan/slide LSI Design Contest. | • Netlist ASIC lulus **GLS bit-exact**<br>• Laporan & dek presentasi final siap |
 
@@ -28,14 +28,16 @@
 
 ---
 
-## 4 Arsitektur Model yang Diuji (`4×4` Grayscale, `0` Padding, 60 Epochs)
+## Model Utama vs Model Pembanding (`4×4` Grayscale, `0` Padding, 60 Epochs)
 
-| `--arch` | Topologi | Params | MACs | Val Acc (FP32) | Test Acc (FP32) | Test Acc (INT8) | Drop | Macro-F1 (INT8) | `SHIFT_L1` |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`cnn_pad0`** *(Utama)* | `Conv1(3×3, 1→8, pad=0) → Flat(32) → FC(32→4)` | **212** | **416** | 48.55% | 47.62% | 47.42% | +0.20% | 46.54% | 7 |
-| **`cnn_wide`** | `Conv1(3×3, 1→16, pad=0) → Flat(64) → FC(64→4)` | 420 | 832 | 49.45% | 49.30% | 49.35% | **-0.05%** | 48.74% | 7 |
-| **`cnn_2x2`** | `Conv1(2×2, 1→16, pad=0) → Flat(144) → FC(144→4)` | 660 | 1,152 | 50.45% | 49.38% | 49.30% | +0.08% | 48.63% | 7 |
-| **`mlp_2layer`** | `Flatten(16) → FC(16→32) → FC(32→4)` | 676 | 640 | **50.90%** | **50.02%** | **49.83%** | +0.20% | **49.18%** | 7 |
+Pipeline inti & Golden Model (`src/model.py`, `src/golden_model.py`, `exports/`) **khusus untuk CNN (`cnn_pad0`, `pad = 0`)**. Tiga model pembanding tetap tersimpan terpisah di [`src/alternative_models.py`](src/alternative_models.py) untuk keperluan benchmark/laporan ke dosen:
+
+| Model | Lokasi di Repo | Topologi | Params (Folded) | MACs | Val Acc (FP32) | Test Acc (FP32) | Test Acc (INT8) | Macro-F1 |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Golden CNN (`cnn_pad0`)** *(Utama)* | `src/model.py` + `src/golden_model.py` | `Conv1(3×3, 1→8, pad=0) → Flat(32) → FC(32→4)` | **212** | **416** | 48.55% | 47.62% | **47.42%** | 46.54% |
+| `cnn_wide` *(Pembanding)* | `src/alternative_models.py` | `Conv1(3×3, 1→16, pad=0) → Flat(64) → FC(64→4)` | 420 | 832 | 49.45% | 49.30% | 49.35% | 48.74% |
+| `cnn_2x2` *(Pembanding)* | `src/alternative_models.py` | `Conv1(2×2, 1→16, pad=0) → Flat(144) → FC(144→4)` | 660 | 1,152 | 50.45% | 49.38% | 49.30% | 48.63% |
+| `mlp_2layer` *(Pembanding)* | `src/alternative_models.py` | `Flatten(16) → FC(16→32) → FC(32→4)` | 676 | 640 | 50.90% | 50.02% | 49.83% | 49.18% |
 
 ---
 
@@ -56,10 +58,10 @@ Dataset menggunakan 4 kelas dari CIFAR-10 (`Cat`, `Dog`, `Deer`, `Horse` — 24.
 
 ---
 
-## Detail Golden Model Aktif di `exports/` (`cnn_pad0` — `47.42%` INT8)
+## Detail Golden Model Aktif di `exports/` (`cnn_pad0` — `47.42%` INT8, `212` Params, `416` MACs)
 
-- **FP32 ↔ INT8 Prediction Agreement:** `98.18%` (`SHIFT_L1 = 7`)
-- **INT24 Max `|acc|` (Test Split):** `l1 = 26,677`, `fc1 = 33,116` (limit `8,388,607`, **0 overflow**)
+- **FP32 ↔ INT8 Prediction Agreement:** `98.18%` (`SHIFT_CONV1 = 7`)
+- **INT24 Max `|acc|` (Test Split):** `conv1 = 26,677`, `fc1 = 33,116` (limit `8,388,607`, **0 overflow**)
 
 | Kelas | Actual Positive | TP | FP | FN | TN | Predicted Positive | Precision | Recall | FPR | F1-Score |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -89,16 +91,18 @@ Dataset menggunakan 4 kelas dari CIFAR-10 (`Cat`, `Dog`, `Deer`, `Horse` — 24.
 
 ### 1. Member 1 — AI Model & Verification Lead (Sudah Siap / Pemeliharaan)
 
-Jika suatu saat ingin melatih ulang atau mengganti model di `exports/`:
+Jika suatu saat ingin melatih ulang Golden Model CNN (`pad=0`):
 ```bash
-python src/train.py --arch cnn_pad0 --no-download --epochs 60
+python src/train.py --no-download --epochs 60
 python src/export_artifacts.py --no-download
 python src/verify_pipeline.py --no-download
 python src/evaluate_metrics.py
 ```
+*(Untuk menjalankan ulang 3 model pembanding yang terpisah dari Golden Model: `python src/alternative_models.py --arch all --no-download --epochs 60`.)*
+
 **Checklist Member 1 untuk membantu tim:**
 - Pastikan [`exports/weights_rom.v`](exports/weights_rom.v) dan [`exports/test_vectors/`](exports/test_vectors/) sinkron di GitHub.
-- Bantu Member 2 mencocokkan nilai intermediate `Conv1` dengan `exports/test_vectors/layer_dumps/img_XX_l1.hex` jika hasil RTL masih berbeda dari `golden_out.hex`.
+- Bantu Member 2 mencocokkan nilai intermediate `Conv1` dengan `exports/test_vectors/layer_dumps/img_XX_conv1.hex` jika hasil RTL masih berbeda dari `golden_out.hex`.
 
 ---
 
@@ -109,7 +113,7 @@ Salin file berikut ke direktori project RTL Anda:
 - [`exports/weights_rom.v`](exports/weights_rom.v) — berisi 4 modul ROM Verilog-2005 murni (tanpa `$readmemh` bobot dan tanpa SRAM macro).
 - [`exports/test_vectors/test_img_00.hex`](exports/test_vectors/test_img_00.hex) s/d `test_img_19.hex` — 20 gambar uji (`16` baris/file, 2-digit hex `INT8` row-major `4×4`).
 - [`exports/test_vectors/golden_out.hex`](exports/test_vectors/golden_out.hex) — 20 baris output ekspektasi (`25` karakter hex = `100-bit`).
-- [`exports/test_vectors/layer_dumps/img_00_l1.hex`](exports/test_vectors/layer_dumps/img_00_l1.hex) s/d `img_19_l1.hex` — output `Conv1` (`32` baris/file, urutan `CHW`) untuk debug tahap demi tahap.
+- [`exports/test_vectors/layer_dumps/img_00_conv1.hex`](exports/test_vectors/layer_dumps/img_00_conv1.hex) s/d `img_19_conv1.hex` — output `Conv1` (`32` baris/file, urutan `CHW`) untuk debug tahap demi tahap.
 
 #### Langkah 2: Instansiasi ke-4 Modul ROM di `cnn_top.v` (Siap Copy-Paste)
 ```verilog
@@ -142,7 +146,7 @@ Pastikan urutan perhitungan di RTL sama persis dengan Golden Model Python:
    - Loop `oc = 0..7`, `r = 0..1`, `c = 0..1`:
      - Mulai `acc = {{...}, c1_b_data}` (`signed [23:0]`, atau akumulasi lebar `signed [31:0]` lalu saturasi ke `INT24`).
      - Untuk `kr = 0..2`, `kc = 0..2`: `acc = acc + img[r+kr][c+kc] * c1_w_data` (`addr = oc*9 + kr*3 + kc`).
-     - **ReLU & Arithmetic Right Shift (`SHIFT_L1 = 7`):**
+     - **ReLU & Arithmetic Right Shift (`SHIFT_CONV1 = 7`):**
        ```verilog
        // Wajib pakai >>> (arithmetic shift) pada tipe signed!
        wire signed [23:0] shifted = (acc <= 24'sd0) ? 24'sd0 : (acc >>> 7);

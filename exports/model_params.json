@@ -1,6 +1,5 @@
 {
   "architecture": {
-    "arch": "cnn_pad0",
     "name": "TinyCNN 3x3 (1->8, pad=0) -> Flatten -> FC",
     "input_shape": [
       1,
@@ -16,7 +15,7 @@
     "total_params_bytes": 212,
     "macs_per_image": 416,
     "layers": {
-      "l1": {
+      "conv1": {
         "type": "Conv2d",
         "in_ch": 1,
         "out_ch": 8,
@@ -47,19 +46,19 @@
   "quantization": {
     "scales": {
       "input": 0.0078125,
-      "l1_weight": 0.03501296982051819,
-      "l1_acc": 0.0002735388267227984,
-      "l1_act": 0.03501296982051819,
+      "conv1_weight": 0.03501296982051819,
+      "conv1_acc": 0.0002735388267227984,
+      "conv1_act": 0.03501296982051819,
       "fc1_weight": 0.004849790118810699,
       "fc1_acc": 0.00016980555506576633
     },
     "shifts": {
-      "l1": 7
+      "conv1": 7
     },
     "calibration_val_acc_fp32": 0.4855,
     "calibration_val_acc_int8": 0.484,
     "calibration_max_abs_acc": {
-      "l1": 24947,
+      "conv1": 24947,
       "fc1": 35812
     }
   },
@@ -306,7 +305,7 @@
       }
     },
     "test_max_abs_acc": {
-      "l1": 26677,
+      "conv1": 26677,
       "fc1": 33116
     }
   },

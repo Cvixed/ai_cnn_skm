@@ -75,25 +75,25 @@ def quantize_and_calibrate(
     y_val: np.ndarray,
     shift_search_radius: int = 3,
 ) -> QuantizedModelData:
-    """Fold BN, quantize Layer1+FC1 symmetrically to INT8, and optimize Layer1 bit-shift."""
+    """Fold BN, quantize Conv1+FC1 symmetrically to INT8, and optimize SHIFT_CONV1 on val."""
     folded = fold_batchnorm(model).cpu().eval()
 
     # Input scale: float = int8 / 128.0 -> S_in = 2^-7
     s_in = 1.0 / 128.0
 
-    w1_int8, s_w1 = _quantize_symmetric_int8(folded.l1.weight)  # type: ignore[arg-type]
+    w1_int8, s_w1 = _quantize_symmetric_int8(folded.conv1.weight)
     w_fc_int8, s_w_fc = _quantize_symmetric_int8(folded.fc1.weight)
 
     s_acc1 = s_in * s_w1
-    b1_int24 = _quantize_bias_int24(folded.l1.bias, s_acc1)  # type: ignore[arg-type]
+    b1_int24 = _quantize_bias_int24(folded.conv1.bias, s_acc1)
 
     x_val_tensor = int8_to_float_tensor(x_val_int8)
     logits_fp32, inter = folded.forward_with_intermediates(x_val_tensor)
     fp32_preds = logits_fp32.argmax(dim=1).numpy()
     fp32_val_acc = float(np.mean(fp32_preds == y_val))
 
-    l1_max = float(np.quantile(inter["l1"].numpy(), 0.9995))
-    s_a1_est = max(l1_max / 127.0, 1e-6)
+    c1_max = float(np.quantile(inter["conv1"].numpy(), 0.9995))
+    s_a1_est = max(c1_max / 127.0, 1e-6)
     shift1_est = _estimate_shift(s_a1_est, s_acc1)
 
     best_acc = -1.0
@@ -108,12 +108,11 @@ def quantize_and_calibrate(
         b_fc_int24 = _quantize_bias_int24(folded.fc1.bias, s_acc_fc)
 
         candidate_golden = GoldenCNN(
-            l1_w=w1_int8,
-            l1_b=b1_int24,
-            shift_l1=s1,
+            conv1_w=w1_int8,
+            conv1_b=b1_int24,
+            shift_conv1=s1,
             fc1_w=w_fc_int8,
             fc1_b=b_fc_int24,
-            arch=folded.arch,
         )
 
         res = candidate_golden.forward_batch(x_val_int8)
@@ -127,13 +126,13 @@ def quantize_and_calibrate(
             best_acc = acc + tie_score
             scales = {
                 "input": s_in,
-                "l1_weight": s_w1,
-                "l1_acc": s_acc1,
-                "l1_act": s_a1,
+                "conv1_weight": s_w1,
+                "conv1_acc": s_acc1,
+                "conv1_act": s_a1,
                 "fc1_weight": s_w_fc,
                 "fc1_acc": s_acc_fc,
             }
-            shifts = {"l1": int(s1)}
+            shifts = {"conv1": int(s1)}
             best_data = (candidate_golden, scales, shifts, max_accs)
 
     if best_data is None:

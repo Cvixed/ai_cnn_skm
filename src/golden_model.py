@@ -1,4 +1,4 @@
-"""Pure-integer NumPy bit-accurate reference emulator (Golden Model) for all 4x4 models."""
+"""Pure-integer NumPy bit-accurate Golden Model for 4x4 Grayscale CNN (pad=0)."""
 
 from __future__ import annotations
 
@@ -9,13 +9,16 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
 from src.config import (
-    DEFAULT_ARCH,
+    CONV1_KERNEL,
+    CONV1_OUT_CH,
+    FC1_IN_FEATURES,
     IMG_SIZE,
+    IN_CHANNELS,
     INT8_MAX,
     INT8_MIN,
     INT24_MAX,
     INT24_MIN,
-    get_arch_spec,
+    NUM_CLASSES,
 )
 
 
@@ -36,39 +39,28 @@ def clip_relu_int8(x: np.ndarray) -> np.ndarray:
 
 @dataclass
 class GoldenCNN:
-    """Pure-integer NumPy emulator supporting cnn_pad0, cnn_wide, cnn_2x2, and mlp_2layer."""
+    """Pure-integer NumPy emulator for Conv1 (3x3 pad=0) -> Flatten(32) -> FC1 (32->4)."""
 
-    l1_w: np.ndarray     # (C_out, 1, K, K) for CNN or (32, 16) for MLP
-    l1_b: np.ndarray     # (C_out,) int32 (INT24 range)
-    shift_l1: int
-    fc1_w: np.ndarray    # (4, fc_in) int8
+    conv1_w: np.ndarray  # (8, 1, 3, 3) int8
+    conv1_b: np.ndarray  # (8,) int32 (INT24 range)
+    shift_conv1: int
+    fc1_w: np.ndarray    # (4, 32) int8
     fc1_b: np.ndarray    # (4,) int32 (INT24 range)
-    arch: str = DEFAULT_ARCH
 
     def __post_init__(self) -> None:
-        spec = get_arch_spec(self.arch)
-        self.kind = str(spec["kind"])
-        self.l1_w = np.ascontiguousarray(self.l1_w, dtype=np.int8)
-        self.l1_b = np.ascontiguousarray(self.l1_b, dtype=np.int32)
+        self.conv1_w = np.ascontiguousarray(self.conv1_w, dtype=np.int8)
+        self.conv1_b = np.ascontiguousarray(self.conv1_b, dtype=np.int32)
         self.fc1_w = np.ascontiguousarray(self.fc1_w, dtype=np.int8)
         self.fc1_b = np.ascontiguousarray(self.fc1_b, dtype=np.int32)
-        self.shift_l1 = int(self.shift_l1)
+        self.shift_conv1 = int(self.shift_conv1)
 
-        l1_out = int(spec["l1_out"])  # type: ignore[arg-type]
-        fc_in = int(spec["fc_in"])  # type: ignore[arg-type]
-        if self.kind == "cnn":
-            k = int(spec["kernel_size"])  # type: ignore[arg-type]
-            exp_l1_w = (l1_out, 1, k, k)
-        else:
-            exp_l1_w = (l1_out, IMG_SIZE * IMG_SIZE)
-
-        if self.l1_w.shape != exp_l1_w:
-            raise ValueError(f"l1_w shape mismatch: {self.l1_w.shape}, expected {exp_l1_w}")
-        if self.l1_b.shape != (l1_out,):
-            raise ValueError(f"l1_b shape mismatch: {self.l1_b.shape}, expected ({l1_out},)")
-        if self.fc1_w.shape != (4, fc_in):
-            raise ValueError(f"fc1_w shape mismatch: {self.fc1_w.shape}, expected (4, {fc_in})")
-        if self.fc1_b.shape != (4,):
+        if self.conv1_w.shape != (CONV1_OUT_CH, IN_CHANNELS, CONV1_KERNEL, CONV1_KERNEL):
+            raise ValueError(f"conv1_w shape mismatch: {self.conv1_w.shape}")
+        if self.conv1_b.shape != (CONV1_OUT_CH,):
+            raise ValueError(f"conv1_b shape mismatch: {self.conv1_b.shape}")
+        if self.fc1_w.shape != (NUM_CLASSES, FC1_IN_FEATURES):
+            raise ValueError(f"fc1_w shape mismatch: {self.fc1_w.shape}")
+        if self.fc1_b.shape != (NUM_CLASSES,):
             raise ValueError(f"fc1_b shape mismatch: {self.fc1_b.shape}")
 
     @staticmethod
@@ -78,10 +70,10 @@ class GoldenCNN:
         b_int32: np.ndarray,
         shift: int,
     ) -> tuple[np.ndarray, int]:
-        """Single-image valid KxK Conv2D with INT24 MAC, ReLU, >>> shift, and INT8 clamp."""
+        """Single-image valid 3x3 Conv2D with INT24 MAC, ReLU, >>> shift, and INT8 clamp."""
         c_in, h_in, w_in = x_int8.shape
         c_out, w_cin, kh, kw = w_int8.shape
-        if c_in != w_cin or kh != kw or kh < 1:
+        if c_in != w_cin or kh != CONV1_KERNEL or kw != CONV1_KERNEL:
             raise ValueError("Invalid Conv2D kernel/channel dimensions")
 
         h_out = h_in - kh + 1
@@ -121,15 +113,11 @@ class GoldenCNN:
 
     @staticmethod
     def _fc_single_int(
-        x_int8: np.ndarray,
-        w_int8: np.ndarray,
-        b_int32: np.ndarray,
-        relu_shift: int | None = None,
+        x_int8: np.ndarray, w_int8: np.ndarray, b_int32: np.ndarray
     ) -> tuple[np.ndarray, int]:
-        """Single-image FC layer: raw INT24 logits if relu_shift is None, else ReLU+shift INT8."""
+        """Single-image FC layer returning signed INT24 logits and max abs accumulator."""
         c_out, c_in = w_int8.shape
-        out_dtype = np.int32 if relu_shift is None else np.int8
-        out = np.zeros((c_out,), dtype=out_dtype)
+        logits = np.zeros((c_out,), dtype=np.int32)
         max_abs_acc = 0
 
         x_i64 = x_int8.astype(np.int64)
@@ -147,15 +135,8 @@ class GoldenCNN:
                 acc = INT24_MAX
             elif acc < INT24_MIN:
                 acc = INT24_MIN
-
-            if relu_shift is None:
-                out[oc] = np.int32(acc)
-            elif acc <= 0:
-                out[oc] = np.int8(0)
-            else:
-                shifted = acc >> relu_shift
-                out[oc] = np.int8(INT8_MAX if shifted > INT8_MAX else shifted)
-        return out, max_abs_acc
+            logits[oc] = np.int32(acc)
+        return logits, max_abs_acc
 
     def forward_single(
         self, img_int8: np.ndarray, return_intermediates: bool = False
@@ -169,31 +150,23 @@ class GoldenCNN:
                 f"Expected ({IMG_SIZE}, {IMG_SIZE}) or (1, {IMG_SIZE}, {IMG_SIZE}) INT8 image, got {arr.shape}"
             )
 
-        if self.kind == "cnn":
-            l1_act, max_l1 = self._conv2d_single_int(arr, self.l1_w, self.l1_b, self.shift_l1)
-            flat = np.ascontiguousarray(l1_act).reshape(-1)
-        else:
-            flat_in = np.ascontiguousarray(arr).reshape(-1)
-            l1_act, max_l1 = self._fc_single_int(
-                flat_in, self.l1_w, self.l1_b, relu_shift=self.shift_l1
-            )
-            flat = l1_act
-
-        logits, max_fc1 = self._fc_single_int(flat, self.fc1_w, self.fc1_b, relu_shift=None)
+        c1, max_c1 = self._conv2d_single_int(arr, self.conv1_w, self.conv1_b, self.shift_conv1)
+        flat = np.ascontiguousarray(c1).reshape(-1)
+        logits, max_fc1 = self._fc_single_int(flat, self.fc1_w, self.fc1_b)
         pred = int(np.argmax(logits))
 
         result: dict[str, Any] = {
             "pred": pred,
             "logits": logits,
             "max_abs_acc": {
-                "l1": max_l1,
+                "conv1": max_c1,
                 "fc1": max_fc1,
             },
         }
         if return_intermediates:
             result["intermediates"] = {
                 "input": arr,
-                "l1": l1_act,
+                "conv1": c1,
                 "flatten": flat,
             }
         return result
@@ -205,9 +178,8 @@ class GoldenCNN:
         b_int32: np.ndarray,
         shift: int,
     ) -> tuple[np.ndarray, int]:
-        """Vectorized pure-integer valid KxK Conv2D matching _conv2d_single_int bit-for-bit."""
-        _, _, kh, kw = w_int8.shape
-        patches = sliding_window_view(x_int8, window_shape=(kh, kw), axis=(2, 3))
+        """Vectorized pure-integer valid 3x3 Conv2D matching _conv2d_single_int bit-for-bit."""
+        patches = sliding_window_view(x_int8, window_shape=(CONV1_KERNEL, CONV1_KERNEL), axis=(2, 3))
         acc = np.einsum(
             "nihwkl,oikl->nohw",
             patches.astype(np.int64),
@@ -235,20 +207,8 @@ class GoldenCNN:
                 f"Expected (N, {IMG_SIZE}, {IMG_SIZE}) or (N, 1, {IMG_SIZE}, {IMG_SIZE}), got {arr.shape}"
             )
 
-        if self.kind == "cnn":
-            l1_act, max_l1 = self._conv2d_batch_int(arr, self.l1_w, self.l1_b, self.shift_l1)
-            flat = np.ascontiguousarray(l1_act).reshape(l1_act.shape[0], -1)
-        else:
-            flat_in = np.ascontiguousarray(arr).reshape(arr.shape[0], -1)
-            acc1 = (
-                flat_in.astype(np.int64) @ self.l1_w.astype(np.int64).T
-                + self.l1_b.astype(np.int64)
-            )
-            max_l1 = int(np.max(np.abs(acc1))) if acc1.size > 0 else 0
-            acc1 = np.clip(acc1, INT24_MIN, INT24_MAX)
-            acc1 = np.maximum(acc1, 0)
-            acc1 = acc1 >> self.shift_l1
-            flat = np.clip(acc1, 0, INT8_MAX).astype(np.int8)
+        c1, max_c1 = self._conv2d_batch_int(arr, self.conv1_w, self.conv1_b, self.shift_conv1)
+        flat = np.ascontiguousarray(c1).reshape(c1.shape[0], -1)
 
         acc_fc = (
             flat.astype(np.int64) @ self.fc1_w.astype(np.int64).T
@@ -262,7 +222,7 @@ class GoldenCNN:
             "preds": preds,
             "logits": logits,
             "max_abs_acc": {
-                "l1": max_l1,
+                "conv1": max_c1,
                 "fc1": max_fc1,
             },
         }

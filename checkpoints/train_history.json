@@ -1,6 +1,4 @@
 {
-  "arch": "cnn_pad0",
-  "arch_name": "TinyCNN 3x3 (1->8, pad=0) -> Flatten -> FC",
   "img_size": 4,
   "best_epoch": 53,
   "best_val_acc": 0.4855,

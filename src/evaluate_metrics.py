@@ -16,7 +16,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
-from src.config import CHECKPOINT_DIR, CLASS_NAMES, DATA_DIR, DEFAULT_ARCH, MODEL_ARCHS, SEED
+from src.config import CHECKPOINT_DIR, CLASS_NAMES, DATA_DIR, SEED
 from src.dataset import int8_to_float_tensor, load_cifar4_splits
 from src.model import TinyCNN
 from src.quantize import quantize_and_calibrate
@@ -121,12 +121,10 @@ def evaluate_from_checkpoint(
     custom_dir: Path | None = None,
     download: bool = False,
     seed: int = SEED,
-    arch: str | None = None,
 ) -> dict[str, Any]:
-    """Evaluate trained checkpoint (FP32 + INT8 GoldenCNN) on the test split."""
+    """Evaluate trained TinyCNN checkpoint (FP32 + INT8 GoldenCNN) on the test split."""
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
-    resolved_arch = str(arch if arch is not None else ckpt.get("arch", DEFAULT_ARCH))
-    model = TinyCNN(arch=resolved_arch, use_bn=False)
+    model = TinyCNN(use_bn=False)
     model.load_state_dict(ckpt["model_state_dict"])
     model.eval()
 
@@ -146,7 +144,6 @@ def evaluate_from_checkpoint(
     int8_preds = qdata.golden.forward_batch(x_test)["preds"]
 
     return {
-        "arch": resolved_arch,
         "fp32": compute_classification_metrics(y_test, fp32_preds),
         "int8": compute_classification_metrics(y_test, int8_preds),
     }
@@ -167,13 +164,6 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=CHECKPOINT_DIR / "tiny_cnn_folded.pt",
         help="Path to folded FP32 checkpoint (used when --from-json is not set).",
-    )
-    parser.add_argument(
-        "--arch",
-        type=str,
-        choices=list(MODEL_ARCHS),
-        default=None,
-        help="Optional override for model arch (auto-detected from checkpoint if omitted).",
     )
     parser.add_argument(
         "--custom-dir",
@@ -208,8 +198,7 @@ if __name__ == "__main__":
             checkpoint_path=args.checkpoint,
             custom_dir=args.custom_dir,
             download=args.download,
-            arch=args.arch,
         )
-        print(format_metrics_report(f"FP32 Model ({results['arch']})", results["fp32"]))
+        print(format_metrics_report("FP32 Model (TinyCNN pad=0)", results["fp32"]))
         print()
-        print(format_metrics_report(f"INT8 Golden Model ({results['arch']})", results["int8"]))
+        print(format_metrics_report("INT8 Golden Model (TinyCNN pad=0)", results["int8"]))

@@ -1,4 +1,4 @@
-"""Shared configuration, constants, architecture specs, and reproducibility helpers."""
+"""Shared configuration, constants, path resolution, and reproducibility helpers."""
 
 from __future__ import annotations
 
@@ -25,6 +25,14 @@ IN_CHANNELS: int = 1
 CONV_PADDING: int = 0
 DOWNSAMPLE_BLOCK: int = 8   # 32 / 4 = 8
 DOWNSAMPLE_SHIFT: int = 6   # sum(8x8 = 64 pixels) >> 6
+
+# Golden Model CNN (Conv1 3x3 valid -> Flatten 32 -> FC1 32->4)
+CONV1_OUT_CH: int = 8
+CONV1_KERNEL: int = 3
+CONV1_OUT_SIZE: int = 2     # 4 - 3 + 1 = 2
+FC1_IN_FEATURES: int = CONV1_OUT_CH * CONV1_OUT_SIZE * CONV1_OUT_SIZE  # 32
+EXPECTED_PARAMS: int = 212  # 8*1*3*3 + 8 + 32*4 + 4
+
 NUM_CLASSES: int = 4
 CIFAR10_CLASS_MAP: dict[int, int] = {
     3: 0,  # Cat
@@ -33,51 +41,6 @@ CIFAR10_CLASS_MAP: dict[int, int] = {
     7: 3,  # Horse
 }
 CLASS_NAMES: list[str] = ["Cat", "Dog", "Deer", "Horse"]
-
-# 4 best hardware-friendly model architectures for 4x4 Grayscale (0 padding)
-MODEL_ARCHS: dict[str, dict[str, object]] = {
-    "cnn_pad0": {
-        "name": "TinyCNN 3x3 (1->8, pad=0) -> Flatten -> FC",
-        "kind": "cnn",
-        "kernel_size": 3,
-        "l1_out": 8,
-        "out_spatial": 2,          # 4 - 3 + 1 = 2
-        "fc_in": 8 * 2 * 2,        # 32
-        "expected_params": 212,    # 8*1*3*3 + 8 + 32*4 + 4
-        "macs": 416,               # 2*2*8*9 + 32*4
-    },
-    "cnn_wide": {
-        "name": "Wide TinyCNN 3x3 (1->16, pad=0) -> Flatten -> FC",
-        "kind": "cnn",
-        "kernel_size": 3,
-        "l1_out": 16,
-        "out_spatial": 2,          # 4 - 3 + 1 = 2
-        "fc_in": 16 * 2 * 2,       # 64
-        "expected_params": 420,    # 16*1*3*3 + 16 + 64*4 + 4
-        "macs": 832,               # 2*2*16*9 + 64*4
-    },
-    "cnn_2x2": {
-        "name": "Fine-Spatial CNN 2x2 (1->16, pad=0) -> Flatten -> FC",
-        "kind": "cnn",
-        "kernel_size": 2,
-        "l1_out": 16,
-        "out_spatial": 3,          # 4 - 2 + 1 = 3
-        "fc_in": 16 * 3 * 3,       # 144
-        "expected_params": 660,    # 16*1*2*2 + 16 + 144*4 + 4
-        "macs": 1152,              # 3*3*16*4 + 144*4
-    },
-    "mlp_2layer": {
-        "name": "2-Layer MLP (16 -> 32 -> 4)",
-        "kind": "mlp",
-        "kernel_size": 0,
-        "l1_out": 32,
-        "out_spatial": 1,
-        "fc_in": 32,
-        "expected_params": 676,    # 16*32 + 32 + 32*4 + 4
-        "macs": 640,               # 16*32 + 32*4
-    },
-}
-DEFAULT_ARCH: str = "cnn_pad0"
 
 # Fixed-point hardware bounds
 INT8_MIN: int = -128
@@ -90,13 +53,6 @@ INT24_MAX: int = (1 << 23) - 1
 # Export settings
 NUM_TEST_VECTORS_PER_CLASS: int = 5
 TOTAL_TEST_VECTORS: int = NUM_CLASSES * NUM_TEST_VECTORS_PER_CLASS  # 20
-
-
-def get_arch_spec(arch: str) -> dict[str, object]:
-    """Return layer dimensions and parameter budget for one of the 4 supported 4x4 models."""
-    if arch not in MODEL_ARCHS:
-        raise ValueError(f"Unsupported arch='{arch}'; choose from {list(MODEL_ARCHS)}")
-    return MODEL_ARCHS[arch]
 
 
 def set_seed(seed: int = SEED) -> None:

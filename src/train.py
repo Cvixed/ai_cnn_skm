@@ -1,4 +1,4 @@
-"""Training script for the 4x4 Grayscale (0-padding) 4-class model architectures."""
+"""Training script for the hardware-constrained 4x4 Grayscale (pad=0) TinyCNN."""
 
 from __future__ import annotations
 
@@ -18,11 +18,9 @@ if str(_PROJECT_ROOT) not in sys.path:
 from src.config import (
     CHECKPOINT_DIR,
     DATA_DIR,
-    DEFAULT_ARCH,
+    EXPECTED_PARAMS,
     IMG_SIZE,
-    MODEL_ARCHS,
     SEED,
-    get_arch_spec,
     get_device,
     set_seed,
 )
@@ -55,7 +53,6 @@ def evaluate_loader(
 
 
 def train_model(
-    arch: str = DEFAULT_ARCH,
     epochs: int = 60,
     batch_size: int = 128,
     lr: float = 3e-3,
@@ -66,16 +63,15 @@ def train_model(
     custom_dir: Path | None = None,
     download: bool = True,
 ) -> dict[str, object]:
-    """Train one of the 4 4x4 Grayscale models, fold BN, verify equivalence, and save checkpoints."""
+    """Train TinyCNN(use_bn=True), fold BatchNorm, verify equivalence, and save checkpoints."""
     set_seed(seed)
     device = get_device()
-    spec = get_arch_spec(arch)
     checkpoint_dir = Path(checkpoint_dir)
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
     source_desc = f"custom_dir={custom_dir}" if custom_dir is not None else f"CIFAR-10 ({data_dir})"
     print(
-        f"[train] Arch={arch} ({spec['name']}) | Input={IMG_SIZE}x{IMG_SIZE} Gray (pad=0) | "
+        f"[train] Model=TinyCNN (4x4 Grayscale, Conv1 3x3 pad=0) | "
         f"Source={source_desc} | Device={device} | Seed={seed} | Epochs={epochs}"
     )
     train_loader, val_loader, test_loader, splits = get_dataloaders(
@@ -91,7 +87,7 @@ def train_model(
         f"val: {len(splits['val'][1])}, test: {len(splits['test'][1])}"
     )
 
-    model = TinyCNN(arch=arch, use_bn=True).to(device)
+    model = TinyCNN(use_bn=True).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
     criterion = nn.CrossEntropyLoss()
@@ -142,7 +138,6 @@ def train_model(
                 {
                     "model_state_dict": model.state_dict(),
                     "use_bn": True,
-                    "arch": arch,
                     "img_size": IMG_SIZE,
                     "best_val_acc": best_val_acc,
                     "epoch": epoch,
@@ -158,19 +153,16 @@ def train_model(
                 f"val_loss={val_loss:.4f} val_acc={val_acc*100:.2f}%"
             )
 
-    # Load best BN model and fold BatchNorm
     best_ckpt = torch.load(bn_ckpt_path, map_location=device, weights_only=True)
     model.load_state_dict(best_ckpt["model_state_dict"])
     model.eval()
 
     folded_model = fold_batchnorm(model).eval()
     folded_params = count_parameters(folded_model)
-    expected_params = int(spec["expected_params"])  # type: ignore[arg-type]
-    assert folded_params == expected_params, (
-        f"Expected {expected_params} folded parameters, got {folded_params}"
+    assert folded_params == EXPECTED_PARAMS, (
+        f"Expected {EXPECTED_PARAMS} folded parameters, got {folded_params}"
     )
 
-    # Verify BN vs folded equivalence on validation set
     x_val_t = int8_to_float_tensor(splits["val"][0], device=device)
     with torch.no_grad():
         logits_bn = model(x_val_t)
@@ -182,24 +174,23 @@ def train_model(
 
     _, test_acc = evaluate_loader(folded_model, test_loader, device)
 
-    folded_payload = {
-        "model_state_dict": folded_model.state_dict(),
-        "use_bn": False,
-        "arch": arch,
-        "img_size": IMG_SIZE,
-        "param_count": folded_params,
-        "best_epoch": best_epoch,
-        "best_val_acc": best_val_acc,
-        "test_acc_fp32": test_acc,
-        "max_fold_diff": max_fold_diff,
-        "seed": seed,
-    }
-    torch.save(folded_payload, checkpoint_dir / "tiny_cnn_folded.pt")
-    torch.save(folded_payload, checkpoint_dir / f"{arch}_folded.pt")
+    folded_ckpt_path = checkpoint_dir / "tiny_cnn_folded.pt"
+    torch.save(
+        {
+            "model_state_dict": folded_model.state_dict(),
+            "use_bn": False,
+            "img_size": IMG_SIZE,
+            "param_count": folded_params,
+            "best_epoch": best_epoch,
+            "best_val_acc": best_val_acc,
+            "test_acc_fp32": test_acc,
+            "max_fold_diff": max_fold_diff,
+            "seed": seed,
+        },
+        folded_ckpt_path,
+    )
 
     history_summary = {
-        "arch": arch,
-        "arch_name": spec["name"],
         "img_size": IMG_SIZE,
         "best_epoch": best_epoch,
         "best_val_acc": best_val_acc,
@@ -212,7 +203,7 @@ def train_model(
         json.dump(history_summary, f, indent=2)
 
     print(
-        f"[train] Done ({arch})! Best epoch={best_epoch}, Val Acc={best_val_acc*100:.2f}%, "
+        f"[train] Done! Best epoch={best_epoch}, Val Acc={best_val_acc*100:.2f}%, "
         f"Test Acc (FP32)={test_acc*100:.2f}%, BN fold diff={max_fold_diff:.2e}, "
         f"Params={folded_params}"
     )
@@ -221,14 +212,7 @@ def train_model(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Train one of the 4 4x4 Grayscale (0-padding) models."
-    )
-    parser.add_argument(
-        "--arch",
-        type=str,
-        choices=list(MODEL_ARCHS),
-        default=DEFAULT_ARCH,
-        help="Model architecture: cnn_pad0, cnn_wide, cnn_2x2, or mlp_2layer.",
+        description="Train 4x4 Grayscale TinyCNN (Conv1 3x3 pad=0 -> Flatten -> FC1)."
     )
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--batch-size", type=int, default=128)
@@ -252,7 +236,6 @@ def parse_args() -> argparse.Namespace:
 if __name__ == "__main__":
     args = parse_args()
     train_model(
-        arch=args.arch,
         epochs=args.epochs,
         batch_size=args.batch_size,
         lr=args.lr,
