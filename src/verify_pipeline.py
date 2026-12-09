@@ -17,14 +17,16 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 from src.config import (
     CHECKPOINT_DIR,
+    DEFAULT_ARCH,
     EXPORTS_DIR,
-    GAP_SHIFT,
     IMG_SIZE,
     INT24_MAX,
     LAYER_DUMPS_DIR,
+    MODEL_ARCHS,
     NUM_CLASSES,
     TEST_VECTORS_DIR,
     TOTAL_TEST_VECTORS,
+    get_arch_spec,
 )
 from src.dataset import (
     int8_to_float_tensor,
@@ -45,19 +47,17 @@ def _parse_signed_hex(hex_str: str, bits: int) -> int:
     return val
 
 
-def parse_weights_rom_verilog(rom_path: Path) -> GoldenCNN:
-    """Parse exports/weights_rom.v back into NumPy integer arrays and shifts."""
+def parse_weights_rom_verilog(rom_path: Path, arch: str = DEFAULT_ARCH) -> GoldenCNN:
+    """Parse exports/weights_rom.v back into NumPy integer arrays and shift."""
     text = rom_path.read_text(encoding="utf-8")
+    spec = get_arch_spec(arch)
+    l1_out = int(spec["l1_out"])  # type: ignore[arg-type]
+    fc_in = int(spec["fc_in"])    # type: ignore[arg-type]
 
-    m_s1 = re.search(r"SHIFT_CONV1\s*=\s*(\d+)", text)
-    m_s2 = re.search(r"SHIFT_CONV2\s*=\s*(\d+)", text)
-    m_sg = re.search(r"GAP_SHIFT\s*=\s*(\d+)", text)
-    if not (m_s1 and m_s2 and m_sg):
-        raise ValueError("Missing shift definitions in weights_rom.v header")
-
-    shift_conv1 = int(m_s1.group(1))
-    shift_conv2 = int(m_s2.group(1))
-    gap_shift = int(m_sg.group(1))
+    m_s1 = re.search(r"SHIFT_L1\s*=\s*(\d+)", text)
+    if not m_s1:
+        raise ValueError("Missing SHIFT_L1 definition in weights_rom.v header")
+    shift_l1 = int(m_s1.group(1))
 
     def extract_module_values(mod_name: str, expected_len: int, bits: int) -> np.ndarray:
         pattern = rf"module\s+{mod_name}\b.*?endmodule"
@@ -76,23 +76,26 @@ def parse_weights_rom_verilog(rom_path: Path) -> GoldenCNN:
             arr[int(idx_s)] = dtype(_parse_signed_hex(hex_s, bits))
         return arr
 
-    c1_w = extract_module_values("conv1_weights_rom", 72, 8).reshape(8, 1, 3, 3)
-    c1_b = extract_module_values("conv1_biases_rom", 8, 24)
-    c2_w = extract_module_values("conv2_weights_rom", 1152, 8).reshape(16, 8, 3, 3)
-    c2_b = extract_module_values("conv2_biases_rom", 16, 24)
-    fc_w = extract_module_values("fc1_weights_rom", 64, 8).reshape(4, 16)
+    if spec["kind"] == "cnn":
+        k = int(spec["kernel_size"])  # type: ignore[arg-type]
+        l1_w = extract_module_values("conv1_weights_rom", l1_out * k * k, 8).reshape(
+            l1_out, 1, k, k
+        )
+        l1_b = extract_module_values("conv1_biases_rom", l1_out, 24)
+    else:
+        l1_w = extract_module_values("l1_weights_rom", l1_out * 16, 8).reshape(l1_out, 16)
+        l1_b = extract_module_values("l1_biases_rom", l1_out, 24)
+
+    fc_w = extract_module_values("fc1_weights_rom", 4 * fc_in, 8).reshape(4, fc_in)
     fc_b = extract_module_values("fc1_biases_rom", 4, 24)
 
     return GoldenCNN(
-        conv1_w=c1_w,
-        conv1_b=c1_b,
-        shift_conv1=shift_conv1,
-        conv2_w=c2_w,
-        conv2_b=c2_b,
-        shift_conv2=shift_conv2,
+        l1_w=l1_w,
+        l1_b=l1_b,
+        shift_l1=shift_l1,
         fc1_w=fc_w,
         fc1_b=fc_b,
-        gap_shift=gap_shift,
+        arch=arch,
     )
 
 
@@ -103,30 +106,43 @@ def _read_int8_hex_lines(path: Path, expected_lines: int) -> np.ndarray:
     return np.array([_parse_signed_hex(ln, 8) for ln in lines], dtype=np.int8)
 
 
-def run_verification(custom_dir: Path | None = None, download: bool = True) -> None:
+def run_verification(
+    checkpoint_path: Path = CHECKPOINT_DIR / "tiny_cnn_folded.pt",
+    custom_dir: Path | None = None,
+    download: bool = True,
+    arch: str | None = None,
+) -> None:
     """Run all automated hardware/software consistency checks."""
-    print("[verify] 1/6 Checking preprocessing bit-exactness...")
+    folded_ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    resolved_arch = str(arch if arch is not None else folded_ckpt.get("arch", DEFAULT_ARCH))
+    spec = get_arch_spec(resolved_arch)
+    expected_params = int(spec["expected_params"])  # type: ignore[arg-type]
+    fc_in = int(spec["fc_in"])                      # type: ignore[arg-type]
+
+    print(f"[verify] 1/6 Checking 4x4 Grayscale preprocessing bit-exactness ({resolved_arch})...")
     rng = np.random.default_rng(42)
     dummy_u8 = np.arange(256, dtype=np.uint8)
-    flipped = np.array([((int(v) ^ 0x80) - 256) if (int(v) ^ 0x80) >= 128 else (int(v) ^ 0x80) for v in dummy_u8], dtype=np.int8)
+    flipped = np.array(
+        [((int(v) ^ 0x80) - 256) if (int(v) ^ 0x80) >= 128 else (int(v) ^ 0x80) for v in dummy_u8],
+        dtype=np.int8,
+    )
     assert np.array_equal(uint8_to_int8_hw(dummy_u8), flipped), "MSB bit-flip mismatch!"
     dummy_rgb = rng.integers(0, 256, size=(4, 32, 32, 3), dtype=np.uint8)
     dummy_int8 = preprocess_rgb_to_int8(dummy_rgb)
     assert dummy_int8.shape == (4, IMG_SIZE, IMG_SIZE) and dummy_int8.dtype == np.int8
 
-    print("[verify] 2/6 Checking parameter count (1,316) and BN folding equivalence...")
+    print(f"[verify] 2/6 Checking parameter count ({expected_params}) and BN folding equivalence...")
     bn_ckpt = torch.load(CHECKPOINT_DIR / "tiny_cnn_bn.pt", map_location="cpu", weights_only=True)
-    bn_model = TinyCNN(use_bn=True)
+    bn_model = TinyCNN(arch=resolved_arch, use_bn=True)
     bn_model.load_state_dict(bn_ckpt["model_state_dict"])
     bn_model.eval()
     folded_fresh = fold_batchnorm(bn_model)
-    assert count_parameters(folded_fresh) == 1316
+    assert count_parameters(folded_fresh) == expected_params
 
-    folded_ckpt = torch.load(CHECKPOINT_DIR / "tiny_cnn_folded.pt", map_location="cpu", weights_only=True)
-    folded_saved = TinyCNN(use_bn=False)
+    folded_saved = TinyCNN(arch=resolved_arch, use_bn=False)
     folded_saved.load_state_dict(folded_ckpt["model_state_dict"])
     folded_saved.eval()
-    assert count_parameters(folded_saved) == 1316
+    assert count_parameters(folded_saved) == expected_params
 
     splits = load_cifar4_splits(custom_dir=custom_dir, download=download)
     x_val, _ = splits["val"]
@@ -145,11 +161,9 @@ def run_verification(custom_dir: Path | None = None, download: bool = True) -> N
     assert not re.search(r"\blogic\b", rom_no_comments), "Found SystemVerilog 'logic' keyword"
     assert not re.search(r"\balways_comb\b", rom_no_comments), "Found SystemVerilog 'always_comb'"
 
-    golden_from_rom = parse_weights_rom_verilog(rom_path)
+    golden_from_rom = parse_weights_rom_verilog(rom_path, arch=resolved_arch)
     params = json.loads(params_path.read_text(encoding="utf-8"))
-    assert golden_from_rom.shift_conv1 == params["quantization"]["shifts"]["conv1"]
-    assert golden_from_rom.shift_conv2 == params["quantization"]["shifts"]["conv2"]
-    assert golden_from_rom.gap_shift == GAP_SHIFT
+    assert golden_from_rom.shift_l1 == params["quantization"]["shifts"]["l1"]
 
     print(f"[verify] 4/6 Checking zero INT24 overflow across all {len(x_test)} test images...")
     batch_res = golden_from_rom.forward_batch(x_test)
@@ -173,18 +187,9 @@ def run_verification(custom_dir: Path | None = None, download: bool = True) -> N
         single_res = golden_from_rom.forward_single(img_arr, return_intermediates=True)
         inter = single_res["intermediates"]
 
-        # Check layer dumps exact line counts & bit-exact content
-        c1_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_conv1.hex", 8 * 4 * 4)
-        p1_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_pool1.hex", 8 * 2 * 2)
-        c2_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_conv2.hex", 16 * 2 * 2)
-        p2_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_pool2.hex", 16)
+        l1_dump = _read_int8_hex_lines(LAYER_DUMPS_DIR / f"img_{i:02d}_l1.hex", fc_in)
+        assert np.array_equal(l1_dump, inter["l1"].reshape(-1)), f"Layer1 mismatch on img {i}"
 
-        assert np.array_equal(c1_dump, inter["conv1"].reshape(-1)), f"Conv1 mismatch on img {i}"
-        assert np.array_equal(p1_dump, inter["pool1"].reshape(-1)), f"Pool1 mismatch on img {i}"
-        assert np.array_equal(c2_dump, inter["conv2"].reshape(-1)), f"Conv2 mismatch on img {i}"
-        assert np.array_equal(p2_dump, inter["pool2"].reshape(-1)), f"Pool2 mismatch on img {i}"
-
-        # Parse golden_out.hex line and compare class ID + 4 INT24 logits
         line = golden_lines[i]
         assert len(line) == 25, f"Expected 25 hex chars in golden_out.hex line {i}, got {len(line)}"
         exp_cls = int(line[0], 16)
@@ -205,18 +210,27 @@ def run_verification(custom_dir: Path | None = None, download: bool = True) -> N
         assert np.array_equal(vec_batch_res["logits"][i], single_res["logits"])
 
     print(
-        "[verify] ALL CHECKS PASSED! "
-        f"(20/20 test vectors, 40/40*2 layer dumps, ROM round-trip bit-exact, "
+        f"[verify] ALL CHECKS PASSED ({resolved_arch})! "
+        f"(20/20 test vectors, 20/20 l1 dumps, ROM round-trip bit-exact, "
         f"INT8 Test Acc={params['evaluation']['int8_test_acc']*100:.2f}%)"
     )
 
 
-def rom_text_check(rom_path: Path) -> str:
-    return rom_path.read_text(encoding="utf-8")
-
-
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Verify 4x4 TinyCNN artifacts bit-exactness.")
+    parser = argparse.ArgumentParser(description="Verify 4x4 Grayscale artifacts bit-exactness.")
+    parser.add_argument(
+        "--checkpoint",
+        type=Path,
+        default=CHECKPOINT_DIR / "tiny_cnn_folded.pt",
+        help="Path to folded FP32 checkpoint.",
+    )
+    parser.add_argument(
+        "--arch",
+        type=str,
+        choices=list(MODEL_ARCHS),
+        default=None,
+        help="Optional override for model arch (auto-detected from checkpoint if omitted).",
+    )
     parser.add_argument(
         "--custom-dir",
         type=Path,
@@ -233,4 +247,9 @@ def parse_args() -> argparse.Namespace:
 
 if __name__ == "__main__":
     args = parse_args()
-    run_verification(custom_dir=args.custom_dir, download=not args.no_download)
+    run_verification(
+        checkpoint_path=args.checkpoint,
+        custom_dir=args.custom_dir,
+        download=not args.no_download,
+        arch=args.arch,
+    )

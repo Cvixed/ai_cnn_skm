@@ -1,8 +1,8 @@
-# 4×4 Grayscale 4-Class CNN — INT8 Quantization & RTL Verification Pipeline
+# 4×4 Grayscale 4-Class Neural Network (`padding = 0`) — INT8 Quantization & RTL Verification
 
 **Role:** Member 1 — AI Model & Verification Lead  
 **Target Hardware:** AMD Spartan-7 (`XC7S25CSGA225-1` / ZERO7) & SkyWater 130nm ASIC (`sky130A`)  
-**Application:** 4-Class Subset (`0: Cat`, `1: Dog`, `2: Deer`, `3: Horse`) at `4×4` Grayscale
+**Application:** 4-Class CIFAR-10 Subset (`0: Cat`, `1: Dog`, `2: Deer`, `3: Horse`) at **`4×4` Grayscale (`0` padding)**
 
 ---
 
@@ -12,22 +12,19 @@
    $$Y = (R \gg 2) + (R \gg 4) + (G \gg 1) + (G \gg 4) + (B \gg 3)$$
 2. **8×8 Average Downsample (`32×32 → 4×4`):**
    $$Y_4[r, c] = \left(\sum_{dr=0}^{7} \sum_{dc=0}^{7} Y[8r + dr,\ 8c + dc]\right) \gg 6$$
-   *(If you provide `4×4` images directly in a custom dataset folder, step 2 is skipped.)*
 3. **`uint8` → Signed `INT8` (`[-128, 127]`):**
    $$\text{pixel\_int8} = \text{pixel\_uint8} - 128 \quad (\text{Verilog: } \{\sim\text{pixel\_in}[7],\ \text{pixel\_in}[6:0]\})$$
 
 ---
 
-## CNN Architecture (`1,316` Parameters Total)
+## 4 Arsitektur Model Terbaik (`4×4` Grayscale, `0` Padding, `INT8` RTL-Ready)
 
-| Layer | Type | Kernel / Stride | Padding | Input | Output | Hardware Quantization |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Input** | Stream | - | - | `4×4×1` | `4×4×1` | `INT8` (`[-128, 127]`) |
-| **Conv1** | Conv2D | `3×3`, stride 1 | Zero-pad (`1`) | `4×4×1` | `4×4×8` | `INT24` MAC + `ReLU` + `>>> SHIFT_CONV1` → clamp `[0, 127]` |
-| **Pool1** | MaxPool2D | `2×2`, stride 2 | Valid (`0`) | `4×4×8` | `2×2×8` | `INT8` |
-| **Conv2** | Conv2D | `3×3`, stride 1 | Zero-pad (`1`) | `2×2×8` | `2×2×16` | `INT24` MAC + `ReLU` + `>>> SHIFT_CONV2` → clamp `[0, 127]` |
-| **Pool2** | GlobalAvgPool | `2×2` | - | `2×2×16` | `1×1×16` | `sum(4 pixels) >>> 2`, clamp `[-128, 127]` |
-| **FC1** | Linear | `16 → 4` | - | `16` | `4` | Raw signed `INT24` logits → `ArgMax` (tie-break lowest index) |
+| `--arch` | Algoritma / Topologi | Layer 1 (`ReLU` + `>>> SHIFT_L1`) | `FC1` Output | Parameter | MACs / Gambar |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| **`cnn_pad0`** *(default)* | TinyCNN `3×3` | `Conv2d(1→8, 3×3, pad=0)` → `2×2×8` (`32`) | `32 → 4` | **212** | **416** |
+| **`cnn_wide`** | Wide-Filter CNN `3×3` | `Conv2d(1→16, 3×3, pad=0)` → `2×2×16` (`64`) | `64 → 4` | **420** | **832** |
+| **`cnn_2x2`** | Fine-Spatial CNN `2×2` | `Conv2d(1→16, 2×2, pad=0)` → `3×3×16` (`144`) | `144 → 4` | **660** | **1.152** |
+| **`mlp_2layer`** | 2-Layer MLP | `Flatten(16)` → `Linear(16→32)` | `32 → 4` | **676** | **640** |
 
 ---
 
@@ -48,37 +45,37 @@ Dataset menggunakan 4 kelas dari CIFAR-10 (`Cat`, `Dog`, `Deer`, `Horse` — 24.
 
 ---
 
-## Hasil Evaluasi & Detail Confusion Matrix (`4×4` Golden Model)
+## Hasil Evaluasi & Perbandingan 4 Model (`4×4` Grayscale, `0` Padding, 60 Epochs)
 
-Evaluasi penuh pada **4.000 gambar test** (`1.000` per kelas) menggunakan emulator integer bit-exact ([`src/golden_model.py`](src/golden_model.py)) dan parameter terkuantisasi ([`exports/model_params.json`](exports/model_params.json), [`exports/test_vectors/golden_out.hex`](exports/test_vectors/golden_out.hex)):
+| Model (`--arch`) | Params | MACs | Val Acc (FP32) | Test Acc (FP32) | Test Acc (INT8) | Drop | Macro-F1 (INT8) | `SHIFT_L1` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`cnn_pad0`** (`3×3, 1→8`) | **212** | **416** | 48.55% | 47.62% | 47.42% | +0.20% | 46.54% | 7 |
+| **`cnn_wide`** (`3×3, 1→16`) | 420 | 832 | 49.45% | 49.30% | 49.35% | **-0.05%** | 48.74% | 7 |
+| **`cnn_2x2`** (`2×2, 1→16`) | 660 | 1,152 | 50.45% | 49.38% | 49.30% | +0.08% | 48.63% | 7 |
+| **`mlp_2layer`** (`16→32→4`) | 676 | 640 | **50.90%** | **50.02%** | **49.83%** | +0.20% | **49.18%** | 7 |
 
-- **FP32 Test Accuracy:** `50.25%` (`Macro-F1: 50.06%`)
-- **INT8 Golden Model Test Accuracy:** `50.38%` (`Macro-Precision: 50.83%`, `Macro-Recall: 50.38%`, `Macro-F1: 50.10%`)
-- **FP32 vs INT8 Prediction Agreement:** `97.25%` (`accuracy_drop = -0.13%`)
-- **Quantization Shifts:** `SHIFT_CONV1 = 7`, `SHIFT_CONV2 = 6`, `GAP_SHIFT = 2`
-- **INT24 Max `|acc|` (Test Split):** `conv1 = 26,030`, `conv2 = 23,883`, `fc1 = 15,698` (limit `8,388,607`, **0 overflow**)
+### Detail Golden Model Terpilih di `exports/` (`mlp_2layer` — `49.83%` INT8)
 
-### Per-Class Breakdown (`INT8 Golden Model`, `N = 4,000`)
+- **FP32 ↔ INT8 Prediction Agreement:** `98.40%` (`SHIFT_L1 = 7`)
+- **INT24 Max `|acc|` (Test Split):** `l1 = 29,862`, `fc1 = 41,169` (limit `8,388,607`, **0 overflow**)
 
-| Kelas | Actual Positive | TP | FP | FN | TN | Predicted Positive | Precision | Recall | Specificity | FPR | F1-Score |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Cat** | 1000 | 514 | 710 | 486 | 2290 | 1224 | 41.99% | 51.40% | 76.33% | 23.67% | 46.22% |
-| **Dog** | 1000 | 359 | 357 | 641 | 2643 | 716 | 50.14% | 35.90% | 88.10% | 11.90% | 41.84% |
-| **Deer** | 1000 | 618 | 523 | 382 | 2477 | 1141 | 54.16% | 61.80% | 82.57% | 17.43% | 57.73% |
-| **Horse** | 1000 | 524 | 395 | 476 | 2605 | 919 | 57.02% | 52.40% | 86.83% | 13.17% | 54.61% |
+| Kelas | Actual Positive | TP | FP | FN | TN | Predicted Positive | Precision | Recall | FPR | F1-Score |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Cat** | 1000 | 345 | 395 | 655 | 2605 | 740 | 46.62% | 34.50% | 13.17% | 39.66% |
+| **Dog** | 1000 | 444 | 498 | 556 | 2502 | 942 | 47.13% | 44.40% | 16.60% | 45.73% |
+| **Deer** | 1000 | 652 | 623 | 348 | 2377 | 1275 | 51.14% | 65.20% | 20.77% | 57.32% |
+| **Horse** | 1000 | 552 | 491 | 448 | 2509 | 1043 | 52.92% | 55.20% | 16.37% | 54.04% |
 
-### Confusion Matrix (`INT8 Golden Model`, Baris = Actual, Kolom = Predicted)
+**Confusion Matrix (`mlp_2layer` INT8, Baris = Actual, Kolom = Predicted):**
 
 | Actual \ Pred | Cat | Dog | Deer | Horse |
 | :--- | :---: | :---: | :---: | :---: |
-| **Cat** | **514** | 202 | 176 | 108 |
-| **Dog** | 353 | **359** | 153 | 135 |
-| **Deer** | 164 | 66 | **618** | 152 |
-| **Horse** | 193 | 89 | 194 | **524** |
+| **Cat** | **345** | 267 | 222 | 166 |
+| **Dog** | 212 | **444** | 175 | 169 |
+| **Deer** | 86 | 106 | **652** | 156 |
+| **Horse** | 97 | 125 | 226 | **552** |
 
-### Preview 20 RTL Test Vectors (Golden Model vs Original)
-
-| Original (`32×32 RGB`) | `4×4` Golden Model Test Vectors |
+| Original (`32×32 RGB`) | `4×4` Golden Model Test Vectors (`mlp_2layer`) |
 | :---: | :---: |
 | ![20 Original RGB Grid](exports/test_vectors/images/test_vectors_orig_rgb_grid.jpg) | ![20 RTL Test Vectors Grid](exports/test_vectors/images/test_vectors_grid.jpg) |
 
@@ -87,44 +84,30 @@ Evaluasi penuh pada **4.000 gambar test** (`1.000` per kelas) menggunakan emulat
 ## Exported Artifacts (`exports/`)
 
 - `exports/weights_rom.v` — Pure Verilog-2005 combinational ROM modules (`case (addr)`):
-  - `conv1_weights_rom` (72 × 8-bit): `addr = oc*9 + kr*3 + kc`
-  - `conv1_biases_rom` (8 × 24-bit): `addr = oc`
-  - `conv2_weights_rom` (1152 × 8-bit): `addr = ((oc*8 + ic)*3 + kr)*3 + kc`
-  - `conv2_biases_rom` (16 × 24-bit): `addr = oc`
-  - `fc1_weights_rom` (64 × 8-bit): `addr = oc*16 + ic`
-  - `fc1_biases_rom` (4 × 24-bit): `addr = oc`
-- `exports/model_params.json` — Quantization scales, shift values, test accuracy report, confusion matrix, and vector manifest.
+  - `conv1_weights_rom` / `l1_weights_rom` (signed 8-bit)
+  - `conv1_biases_rom` / `l1_biases_rom` (signed 24-bit)
+  - `fc1_weights_rom` (signed 8-bit): `addr = oc*fc_in + ic` (`CHW` flatten)
+  - `fc1_biases_rom` (signed 24-bit): `addr = oc`
+- `exports/model_params.json` — Architecture spec, quantization scales, `SHIFT_L1`, test accuracy, confusion matrix, and vector manifest.
 - `exports/test_vectors/test_img_00.hex` .. `test_img_19.hex` — 20 balanced test images (5 per class), **16 lines** of 2-digit uppercase two's-complement hex (row-major `4×4`).
-- `exports/test_vectors/images/` — Versi `.jpg` dari ke-20 gambar test vector:
-  - `orig_img_00.jpg` .. `orig_img_19.jpg` & `test_vectors_orig_rgb_grid.jpg` (gambar asli `32×32 RGB`).
-  - `test_img_00.jpg` .. `test_img_19.jpg` & `test_vectors_grid.jpg` (setelah preprocessing hardware `4×4 Grayscale`).
 - `exports/test_vectors/golden_out.hex` — 20 lines of 25-char hex (`100-bit` word for `$readmemh`):
   `{2'b00, class_id[1:0], logit0[23:0], logit1[23:0], logit2[23:0], logit3[23:0]}`
-- `exports/test_vectors/layer_dumps/img_XX_{conv1,pool1,conv2,pool2}.hex` — Intermediate `CHW`-ordered 2-digit hex dumps for RTL step-by-step verification (`128`, `32`, `64`, and `16` lines respectively).
+- `exports/test_vectors/layer_dumps/img_XX_l1.hex` — Intermediate `CHW`-ordered 2-digit hex dumps for Layer 1 (`ReLU + >>> SHIFT_L1`) RTL step-by-step verification.
 
 ---
 
 ## Quick Start (Local Terminal & Google Colab)
 
-### Local (Windows / WSL2)
+Pilih salah satu dari 4 arsitektur (`cnn_pad0`, `cnn_wide`, `cnn_2x2`, atau `mlp_2layer`):
 
-Activate `.venv` or use `.venv\Scripts\python.exe` directly:
-
-**Using local CIFAR-10 (`data/cifar-10-batches-py`):**
 ```bash
-python src/train.py --no-download
+python src/train.py --arch cnn_pad0 --no-download --epochs 60
 python src/export_artifacts.py --no-download
 python src/verify_pipeline.py --no-download
 python src/evaluate_metrics.py
 ```
 
-**Using your own custom image folder (`data/custom/{cat,dog,deer,horse}/`):**
-```bash
-python src/train.py --custom-dir data/custom
-python src/export_artifacts.py --custom-dir data/custom
-python src/verify_pipeline.py --custom-dir data/custom
-python src/evaluate_metrics.py --custom-dir data/custom
-```
+*(Checkpoint tiap arsitektur juga tersimpan otomatis di `checkpoints/<arch>_folded.pt`.)*
 
 ### Google Colab
 Open `notebooks/cnn_pipeline_colab.ipynb` in Colab (from the repository folder) and run all cells.
@@ -139,50 +122,22 @@ Tim (**Member 2** & **Member 3**) cukup menggunakan isi folder `exports/` tanpa 
 
 1. **Salin/Include File dari `exports/`:**
    - Tambahkan `exports/weights_rom.v` ke project RTL Anda bersama `cnn_top.v`.
-   - Tidak ada SRAM macro atau `$readmemh` untuk bobot — seluruh 1.316 parameter sudah berbentuk ROM kombinasional Verilog-2005 (`always @(*) case (addr)`).
-2. **Instansiasi 6 Modul ROM:**
-   - `conv1_weights_rom` (`addr[6:0] = oc*9 + kr*3 + kc`, output `signed [7:0]`)
-   - `conv1_biases_rom` (`addr[2:0] = oc`, output `signed [23:0]`)
-   - `conv2_weights_rom` (`addr[10:0] = ((oc*8 + ic)*3 + kr)*3 + kc`, output `signed [7:0]`)
-   - `conv2_biases_rom` (`addr[3:0] = oc`, output `signed [23:0]`)
-   - `fc1_weights_rom` (`addr[5:0] = oc*16 + ic`, output `signed [7:0]`)
-   - `fc1_biases_rom` (`addr[1:0] = oc`, output `signed [23:0]`)
+   - Seluruh parameter sudah berbentuk ROM kombinasional Verilog-2005 (`always @(*) case (addr)`).
+2. **Instansiasi 4 Modul ROM:**
+   - `conv1_weights_rom` (atau `l1_weights_rom` untuk `mlp_2layer`), output `signed [7:0]`
+   - `conv1_biases_rom` (atau `l1_biases_rom`), output `signed [23:0]`
+   - `fc1_weights_rom`, output `signed [7:0]`
+   - `fc1_biases_rom`, output `signed [23:0]`
 3. **Samakan Konstanta Shift & Aritmetika Fixed-Point:**
    Sesuai header `exports/weights_rom.v` dan `exports/model_params.json`:
    - **Input Pixel:** `uint8` `[0, 255]` → `signed [7:0]` via flip MSB (`{~pixel_in[7], pixel_in[6:0]}`).
-   - **Conv1 (`4×4×1 → 4×4×8`, zero-pad 1):** Akumulator `signed [23:0]` (`bias + MAC`) → ReLU (`acc <= 0 ? 0 : acc`) → `acc >>> SHIFT_CONV1` → clamp ke `[0, 127]` (`INT8`).
-   - **Pool1:** `MaxPool 2×2` stride 2 pada `signed [7:0]` (`4×4×8 → 2×2×8`).
-   - **Conv2 (`2×2×8 → 2×2×16`, zero-pad 1):** Akumulator `signed [23:0]` (`bias + MAC`) → ReLU → `acc >>> SHIFT_CONV2` → clamp ke `[0, 127]` (`INT8`).
-   - **Pool2 (GAP `2×2`):** Jumlahkan 4 piksel per channel → `sum >>> 2` (`GAP_SHIFT = 2`) → clamp ke `[-128, 127]` (`INT8`).
-   - **FC1 & ArgMax:** Keluarkan 4 logit `signed [23:0]` dan pilih index terbesar (tie-break ke index terkecil `0..3`).
+   - **Layer 1 (`pad=0` / Valid):** Akumulator `signed [23:0]` (`bias + MAC`) → ReLU (`acc <= 0 ? 0 : acc`) → `acc >>> SHIFT_L1` → clamp ke `[0, 127]` (`INT8`).
+   - **Flatten (`CHW`) → FC1 & ArgMax:** Keluarkan 4 logit `signed [23:0]` dan pilih index terbesar (tie-break ke index terkecil `0..3`).
 4. **Verifikasi Bit-Exact di Testbench:**
-   - Muat `exports/test_vectors/test_img_00.hex` .. `test_img_19.hex` (16 baris `4×4` row-major) dan `exports/test_vectors/golden_out.hex` menggunakan `$readmemh`.
-   - Jika ada selisih logit atau kelas prediksi, bandingkan output RTL layer demi layer terhadap `exports/test_vectors/layer_dumps/img_XX_{conv1,pool1,conv2,pool2}.hex` (urutan `CHW`) sampai **0 mismatch** pada seluruh 20 gambar uji.
+   - Muat `exports/test_vectors/test_img_00.hex` .. `test_img_19.hex` (`16` baris `4×4`) dan `exports/test_vectors/golden_out.hex` menggunakan `$readmemh`.
+   - Bandingkan output Layer 1 RTL terhadap `exports/test_vectors/layer_dumps/img_XX_l1.hex` (`CHW`) sampai **0 mismatch**.
 
 ### B. Member 3 — Implementasi ASIC di LibreLane (`sky130A`)
 
-1. **Tambahkan `weights_rom.v` ke `config.json` LibreLane:**
-   Masukkan `weights_rom.v` ke dalam `VERILOG_FILES` bersama seluruh file RTL `cnn_top.v`:
-   ```json
-   "VERILOG_FILES": [
-     "dir::src/cnn_top.v",
-     "dir::src/weights_rom.v"
-   ]
-   ```
-2. **Sintesis Tanpa SRAM Macro:**
-   - Karena `weights_rom.v` menggunakan `case (addr)` murni Verilog-2005, Yosys di LibreLane otomatis mensintesis seluruh bobot & bias menjadi standard cell `sky130A`.
-   - Tidak perlu SRAM compiler, macro LEF/LIB eksternal, ataupun konfigurasi PDN khusus macro.
-3. **Jalankan Flow LibreLane (`sky130A`):**
-   - Set `CLOCK_PORT`, `CLOCK_PERIOD`, serta `FP_CORE_UTIL` / `DIE_AREA` sesuai target timing dan area datapath.
-   - Jalankan flow hingga selesai (`Synthesis → Floorplan → Placement → CTS → Routing → Magic DRC & Netgen LVS`) dan pastikan **DRC 0 & LVS clean**.
-4. **Gate-Level Simulation (GLS):**
-   - Jalankan ulang testbench Member 2 pada netlist hasil sintesis/P&R LibreLane dengan `exports/test_vectors/test_img_00.hex`–`test_img_19.hex` dan `exports/test_vectors/golden_out.hex` untuk memverifikasi hasil ASIC tetap **bit-exact**.
-
-### C. Jika Model Di-retrain / Di-update
-Jika ada pembaruan training model, jalankan ulang:
-```bash
-python src/train.py
-python src/export_artifacts.py
-python src/verify_pipeline.py
-```
-Lalu salin/pull ulang folder `exports/` ke workspace RTL & LibreLane (periksa nilai `SHIFT_CONV1` dan `SHIFT_CONV2` di header `exports/weights_rom.v` bila ada perubahan).
+1. **Tambahkan `weights_rom.v` ke `config.json` LibreLane** bersama `cnn_top.v` (tanpa SRAM macro).
+2. **Jalankan flow hingga DRC 0 & LVS clean**, lalu lakukan **Gate-Level Simulation (GLS)** memakai `exports/test_vectors/`.

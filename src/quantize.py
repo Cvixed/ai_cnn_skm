@@ -9,7 +9,6 @@ import numpy as np
 import torch
 
 from src.config import (
-    GAP_SHIFT,
     INT24_MAX,
     INT24_MIN,
     WEIGHT_INT8_MAX,
@@ -74,102 +73,68 @@ def quantize_and_calibrate(
     model: TinyCNN,
     x_val_int8: np.ndarray,
     y_val: np.ndarray,
-    shift_search_radius: int = 2,
+    shift_search_radius: int = 3,
 ) -> QuantizedModelData:
-    """Fold BN, quantize weights symmetrically to INT8, and optimize power-of-two shifts on val."""
+    """Fold BN, quantize Layer1+FC1 symmetrically to INT8, and optimize Layer1 bit-shift."""
     folded = fold_batchnorm(model).cpu().eval()
 
     # Input scale: float = int8 / 128.0 -> S_in = 2^-7
     s_in = 1.0 / 128.0
 
-    # Quantize weights symmetrically
-    w1_int8, s_w1 = _quantize_symmetric_int8(folded.conv1.weight)
-    w2_int8, s_w2 = _quantize_symmetric_int8(folded.conv2.weight)
-    w3_int8, s_w3 = _quantize_symmetric_int8(folded.fc1.weight)
+    w1_int8, s_w1 = _quantize_symmetric_int8(folded.l1.weight)  # type: ignore[arg-type]
+    w_fc_int8, s_w_fc = _quantize_symmetric_int8(folded.fc1.weight)
 
     s_acc1 = s_in * s_w1
-    b1_int24 = _quantize_bias_int24(folded.conv1.bias, s_acc1)
+    b1_int24 = _quantize_bias_int24(folded.l1.bias, s_acc1)  # type: ignore[arg-type]
 
-    # Collect FP32 validation activations & baseline accuracy
     x_val_tensor = int8_to_float_tensor(x_val_int8)
     logits_fp32, inter = folded.forward_with_intermediates(x_val_tensor)
     fp32_preds = logits_fp32.argmax(dim=1).numpy()
     fp32_val_acc = float(np.mean(fp32_preds == y_val))
 
-    # Use 99.95th percentile (or max) of ReLU activations to estimate initial shifts
-    c1_max = float(np.quantile(inter["conv1"].numpy(), 0.9995))
-    c2_max = float(np.quantile(inter["conv2"].numpy(), 0.9995))
-
-    s_a1_est = max(c1_max / 127.0, 1e-6)
+    l1_max = float(np.quantile(inter["l1"].numpy(), 0.9995))
+    s_a1_est = max(l1_max / 127.0, 1e-6)
     shift1_est = _estimate_shift(s_a1_est, s_acc1)
-    s_a1_init = float(2**shift1_est) * s_acc1
 
-    s_acc2_init = s_a1_init * s_w2
-    s_a2_est = max(c2_max / 127.0, 1e-6)
-    shift2_est = _estimate_shift(s_a2_est, s_acc2_init)
-
-    # Grid search around (shift1_est, shift2_est) using bit-exact GoldenCNN on validation set
     best_acc = -1.0
     best_data: tuple[GoldenCNN, dict[str, float], dict[str, int], dict[str, int]] | None = None
 
-    s1_candidates = range(max(0, shift1_est - shift_search_radius), shift1_est + shift_search_radius + 1)
+    s1_candidates = range(
+        max(0, shift1_est - shift_search_radius), shift1_est + shift_search_radius + 1
+    )
     for s1 in s1_candidates:
         s_a1 = float(2**s1) * s_acc1
-        s_acc2 = s_a1 * s_w2
-        b2_int24 = _quantize_bias_int24(folded.conv2.bias, s_acc2)
+        s_acc_fc = s_a1 * s_w_fc
+        b_fc_int24 = _quantize_bias_int24(folded.fc1.bias, s_acc_fc)
 
-        # Re-center shift2 estimate for this s1
-        s2_center = _estimate_shift(s_a2_est, s_acc2)
-        s2_candidates = range(max(0, s2_center - shift_search_radius), s2_center + shift_search_radius + 1)
+        candidate_golden = GoldenCNN(
+            l1_w=w1_int8,
+            l1_b=b1_int24,
+            shift_l1=s1,
+            fc1_w=w_fc_int8,
+            fc1_b=b_fc_int24,
+            arch=folded.arch,
+        )
 
-        for s2 in s2_candidates:
-            s_a2 = float(2**s2) * s_acc2
-            s_p2 = s_a2  # GAP uses >> 2 matching float sum / 4.0
-            s_acc3 = s_p2 * s_w3
-            b3_int24 = _quantize_bias_int24(folded.fc1.bias, s_acc3)
+        res = candidate_golden.forward_batch(x_val_int8)
+        max_accs = res["max_abs_acc"]
+        if any(v > INT24_MAX for v in max_accs.values()):
+            continue
 
-            candidate_golden = GoldenCNN(
-                conv1_w=w1_int8,
-                conv1_b=b1_int24,
-                shift_conv1=s1,
-                conv2_w=w2_int8,
-                conv2_b=b2_int24,
-                shift_conv2=s2,
-                fc1_w=w3_int8,
-                fc1_b=b3_int24,
-                gap_shift=GAP_SHIFT,
-            )
-
-            res = candidate_golden.forward_batch(x_val_int8)
-            max_accs = res["max_abs_acc"]
-            overflow = any(v > INT24_MAX for v in max_accs.values())
-            if overflow:
-                continue
-
-            acc = float(np.mean(res["preds"] == y_val))
-            # Prefer higher accuracy; tie-break closer to analytical estimate
-            tie_score = -(abs(s1 - shift1_est) + abs(s2 - shift2_est)) * 1e-6
-            if acc + tie_score > best_acc:
-                best_acc = acc + tie_score
-                scales = {
-                    "input": s_in,
-                    "conv1_weight": s_w1,
-                    "conv1_acc": s_acc1,
-                    "conv1_act": s_a1,
-                    "pool1_act": s_a1,
-                    "conv2_weight": s_w2,
-                    "conv2_acc": s_acc2,
-                    "conv2_act": s_a2,
-                    "pool2_act": s_p2,
-                    "fc1_weight": s_w3,
-                    "fc1_acc": s_acc3,
-                }
-                shifts = {
-                    "conv1": int(s1),
-                    "conv2": int(s2),
-                    "gap": int(GAP_SHIFT),
-                }
-                best_data = (candidate_golden, scales, shifts, max_accs)
+        acc = float(np.mean(res["preds"] == y_val))
+        tie_score = -abs(s1 - shift1_est) * 1e-6
+        if acc + tie_score > best_acc:
+            best_acc = acc + tie_score
+            scales = {
+                "input": s_in,
+                "l1_weight": s_w1,
+                "l1_acc": s_acc1,
+                "l1_act": s_a1,
+                "fc1_weight": s_w_fc,
+                "fc1_acc": s_acc_fc,
+            }
+            shifts = {"l1": int(s1)}
+            best_data = (candidate_golden, scales, shifts, max_accs)
 
     if best_data is None:
         raise RuntimeError("No valid INT24-safe shift combination found during calibration.")

@@ -1,4 +1,4 @@
-"""Dataset loading and bit-exact hardware-friendly preprocessing for 4-class 4x4 grayscale CNN."""
+"""Dataset loading and bit-exact hardware-friendly preprocessing for 4x4 Grayscale 4-class."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ from src.config import (
     CIFAR10_CLASS_MAP,
     CLASS_NAMES,
     DATA_DIR,
+    DOWNSAMPLE_BLOCK,
+    DOWNSAMPLE_SHIFT,
     IMG_SIZE,
     SEED,
 )
@@ -53,10 +55,9 @@ def downsample_to_4x4_hw(gray32: np.ndarray) -> np.ndarray:
         raise ValueError(f"Expected 32x32 spatial dims, got {arr.shape}")
 
     g = arr.astype(np.int32)
-    # Reshape (..., 4, 8, 4, 8) and sum 8x8 blocks (64 pixels), then >> 6
     leading = g.shape[:-2]
-    blocks = g.reshape(*leading, IMG_SIZE, 8, IMG_SIZE, 8)
-    y4 = blocks.sum(axis=(-3, -1)) >> 6
+    blocks = g.reshape(*leading, IMG_SIZE, DOWNSAMPLE_BLOCK, IMG_SIZE, DOWNSAMPLE_BLOCK)
+    y4 = blocks.sum(axis=(-3, -1)) >> DOWNSAMPLE_SHIFT
     return y4.astype(np.uint8)
 
 
@@ -104,7 +105,6 @@ def _load_custom_folder_arrays(custom_dir: Path) -> tuple[np.ndarray, np.ndarray
     for cls_id, cls_name in enumerate(CLASS_NAMES):
         cls_dir = custom_dir / cls_name.lower()
         if not cls_dir.is_dir():
-            # Fallback to exact-case directory if present
             alt_dir = custom_dir / cls_name
             if alt_dir.is_dir():
                 cls_dir = alt_dir
@@ -159,7 +159,7 @@ def load_cifar4_splits(
     test_ratio: float = 0.15,
     download: bool = True,
 ) -> dict[str, tuple[np.ndarray, np.ndarray]]:
-    """Load CIFAR-10 (or a custom class-folder dataset) as 4x4 INT8 train/val/test splits."""
+    """Load CIFAR-10 (or a custom class-folder dataset) as 4x4 Grayscale INT8 splits."""
     if custom_dir is not None:
         x_all, y_all, _ = _load_custom_folder_arrays(custom_dir)
         x_train_val, x_test, y_train_val, y_test = train_test_split(
@@ -206,7 +206,7 @@ def load_cifar4_splits(
 
 
 class CIFAR4Dataset(Dataset):
-    """PyTorch Dataset backed by precomputed 4x4 INT8 grayscale images."""
+    """PyTorch Dataset backed by precomputed 4x4 Grayscale INT8 images."""
 
     def __init__(
         self,
