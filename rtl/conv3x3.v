@@ -28,9 +28,9 @@ module conv3x3_serial #(
     reg [1:0] state, next_state;
     reg [3:0] idx;
 
-    // MAC control
-    reg clear;
-    reg compute;
+    // MAC control (combinational so clear happens on IDLE->RUN and compute on idx=0..8)
+    wire clear   = (state == IDLE) && start;
+    wire compute = (state == RUN);
     reg signed [DATA_WIDTH-1:0] a_sel, b_sel;
     wire signed [ACC_WIDTH-1:0] acc;
 
@@ -69,30 +69,23 @@ module conv3x3_serial #(
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             idx     <= 4'd0;
-            clear   <= 1'b0;
-            compute <= 1'b0;
             done    <= 1'b0;
             result  <= {ACC_WIDTH{1'b0}};
         end else begin
-            clear   <= 1'b0;
-            compute <= 1'b0;
             done    <= 1'b0;
 
             case (state)
                 IDLE: begin
                     idx <= 4'd0;
-                    if (start)
-                        clear <= 1'b1; // Zero out acc on the cycle we enter RUN
                 end
 
                 RUN: begin
-                    compute <= 1'b1;
                     if (idx < 4'd8)
                         idx <= idx + 4'd1;
                 end
 
                 DONE: begin
-                    result <= acc; // Captures acc after the idx == 8 MAC finishes
+                    result <= acc; // Captures acc after all 9 MACs (idx=0..8) finish
                     done   <= 1'b1;
                 end
             endcase
