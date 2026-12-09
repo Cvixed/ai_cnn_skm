@@ -54,28 +54,28 @@ Dataset menggunakan 4 kelas dari CIFAR-10 (`Cat`, `Dog`, `Deer`, `Horse` — 24.
 | **`cnn_2x2`** (`2×2, 1→16`) | 660 | 1,152 | 50.45% | 49.38% | 49.30% | +0.08% | 48.63% | 7 |
 | **`mlp_2layer`** (`16→32→4`) | 676 | 640 | **50.90%** | **50.02%** | **49.83%** | +0.20% | **49.18%** | 7 |
 
-### Detail Golden Model Terpilih di `exports/` (`mlp_2layer` — `49.83%` INT8)
+### Detail Golden Model Terpilih di `exports/` (`cnn_pad0` — `47.42%` INT8, `212` Params, `416` MACs)
 
-- **FP32 ↔ INT8 Prediction Agreement:** `98.40%` (`SHIFT_L1 = 7`)
-- **INT24 Max `|acc|` (Test Split):** `l1 = 29,862`, `fc1 = 41,169` (limit `8,388,607`, **0 overflow**)
+- **FP32 ↔ INT8 Prediction Agreement:** `98.18%` (`SHIFT_L1 = 7`)
+- **INT24 Max `|acc|` (Test Split):** `l1 = 26,677`, `fc1 = 33,116` (limit `8,388,607`, **0 overflow**)
 
 | Kelas | Actual Positive | TP | FP | FN | TN | Predicted Positive | Precision | Recall | FPR | F1-Score |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Cat** | 1000 | 345 | 395 | 655 | 2605 | 740 | 46.62% | 34.50% | 13.17% | 39.66% |
-| **Dog** | 1000 | 444 | 498 | 556 | 2502 | 942 | 47.13% | 44.40% | 16.60% | 45.73% |
-| **Deer** | 1000 | 652 | 623 | 348 | 2377 | 1275 | 51.14% | 65.20% | 20.77% | 57.32% |
-| **Horse** | 1000 | 552 | 491 | 448 | 2509 | 1043 | 52.92% | 55.20% | 16.37% | 54.04% |
+| **Cat** | 1000 | 334 | 460 | 666 | 2540 | 794 | 42.07% | 33.40% | 15.33% | 37.24% |
+| **Dog** | 1000 | 373 | 413 | 627 | 2587 | 786 | 47.46% | 37.30% | 13.77% | 41.77% |
+| **Deer** | 1000 | 683 | 733 | 317 | 2267 | 1416 | 48.23% | 68.30% | 24.43% | 56.54% |
+| **Horse** | 1000 | 507 | 497 | 493 | 2503 | 1004 | 50.50% | 50.70% | 16.57% | 50.60% |
 
-**Confusion Matrix (`mlp_2layer` INT8, Baris = Actual, Kolom = Predicted):**
+**Confusion Matrix (`cnn_pad0` INT8, Baris = Actual, Kolom = Predicted):**
 
 | Actual \ Pred | Cat | Dog | Deer | Horse |
 | :--- | :---: | :---: | :---: | :---: |
-| **Cat** | **345** | 267 | 222 | 166 |
-| **Dog** | 212 | **444** | 175 | 169 |
-| **Deer** | 86 | 106 | **652** | 156 |
-| **Horse** | 97 | 125 | 226 | **552** |
+| **Cat** | **334** | 232 | 253 | 181 |
+| **Dog** | 253 | **373** | 208 | 166 |
+| **Deer** | 89 | 78 | **683** | 150 |
+| **Horse** | 118 | 103 | 272 | **507** |
 
-| Original (`32×32 RGB`) | `4×4` Golden Model Test Vectors (`mlp_2layer`) |
+| Original (`32×32 RGB`) | `4×4` Golden Model Test Vectors (`cnn_pad0`) |
 | :---: | :---: |
 | ![20 Original RGB Grid](exports/test_vectors/images/test_vectors_orig_rgb_grid.jpg) | ![20 RTL Test Vectors Grid](exports/test_vectors/images/test_vectors_grid.jpg) |
 
