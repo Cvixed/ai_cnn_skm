@@ -1,0 +1,767 @@
+{
+  "dataset_benchmarks": [
+    {
+      "dataset_name": "1a. Emoji Icons (OpenMoji+Twemoji+Noto) [Raw]",
+      "raw_counts": {
+        "Cat": 44,
+        "Dog": 12,
+        "Deer": 4,
+        "Horse": 12
+      },
+      "split_counts": {
+        "train": 46,
+        "val": 11,
+        "test": 15
+      },
+      "train_acc_fp32": 0.8478260636329651,
+      "val_acc_fp32": 0.7272727489471436,
+      "test_acc_fp32": 0.6666666865348816,
+      "test_acc_int8": 0.6666666666666666,
+      "overfit_gap": 0.12055331468582153,
+      "shift_conv1": 7,
+      "confusion_matrix_int8": [
+        [
+          9,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          0
+        ]
+      ],
+      "notes": "Small raw dataset (deer only 4 icons -> severe imbalance/under-sample)."
+    },
+    {
+      "dataset_name": "1b. Emoji Icons [Train-Only Balanced Aug 150/cls]",
+      "raw_counts": {
+        "Cat": 44,
+        "Dog": 12,
+        "Deer": 4,
+        "Horse": 12
+      },
+      "split_counts": {
+        "train": 600,
+        "val": 11,
+        "test": 15
+      },
+      "train_acc_fp32": 0.9449999928474426,
+      "val_acc_fp32": 0.7272727489471436,
+      "test_acc_fp32": 0.6666666865348816,
+      "test_acc_int8": 0.6,
+      "overfit_gap": 0.21772724390029907,
+      "shift_conv1": 6,
+      "confusion_matrix_int8": [
+        [
+          8,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0
+        ]
+      ],
+      "notes": "Train-only geometric augmentation to 150/class; Val & Test untouched raw icons."
+    },
+    {
+      "dataset_name": "2a. PhyloPic Binary Silhouettes [Raw]",
+      "raw_counts": {
+        "Cat": 21,
+        "Dog": 50,
+        "Deer": 29,
+        "Horse": 7
+      },
+      "split_counts": {
+        "train": 69,
+        "val": 16,
+        "test": 22
+      },
+      "train_acc_fp32": 0.5362318754196167,
+      "val_acc_fp32": 0.6875,
+      "test_acc_fp32": 0.40909090638160706,
+      "test_acc_int8": 0.4090909090909091,
+      "overfit_gap": -0.1512681245803833,
+      "shift_conv1": 8,
+      "confusion_matrix_int8": [
+        [
+          0,
+          3,
+          1,
+          0
+        ],
+        [
+          0,
+          7,
+          3,
+          0
+        ],
+        [
+          0,
+          4,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "notes": ""
+    },
+    {
+      "dataset_name": "2b. PhyloPic Silhouettes [Train-Only Aug 150/cls]",
+      "raw_counts": {
+        "Cat": 21,
+        "Dog": 50,
+        "Deer": 29,
+        "Horse": 7
+      },
+      "split_counts": {
+        "train": 600,
+        "val": 16,
+        "test": 22
+      },
+      "train_acc_fp32": 0.8500000238418579,
+      "val_acc_fp32": 0.8125,
+      "test_acc_fp32": 0.6363636255264282,
+      "test_acc_int8": 0.6363636363636364,
+      "overfit_gap": 0.03750002384185791,
+      "shift_conv1": 7,
+      "confusion_matrix_int8": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          2,
+          7,
+          0,
+          1
+        ],
+        [
+          0,
+          2,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0
+        ]
+      ],
+      "notes": ""
+    },
+    {
+      "dataset_name": "MPEG-7 CE-Shape-1 (3-class only: Dog/Deer/Horse)",
+      "raw_counts": {
+        "Cat": 0,
+        "Dog": 20,
+        "Deer": 20,
+        "Horse": 20
+      },
+      "split_counts": {
+        "train": 48,
+        "val": 0,
+        "test": 12
+      },
+      "train_acc_fp32": 1.0,
+      "val_acc_fp32": 0.7333333253860473,
+      "test_acc_fp32": 0.7333333253860473,
+      "test_acc_int8": 0.7333333253860473,
+      "overfit_gap": 0.26666667461395266,
+      "shift_conv1": 0,
+      "confusion_matrix_int8": [],
+      "notes": "MPEG-7 has NO 'cat' class (only cattle/rat). Reported is 3-class 5-fold CV mean."
+    },
+    {
+      "dataset_name": "4a. Sketchy Database Sketches [Thin Contour -> 4x4]",
+      "raw_counts": {
+        "Cat": 692,
+        "Dog": 692,
+        "Deer": 568,
+        "Horse": 738
+      },
+      "split_counts": {
+        "train": 1882,
+        "val": 404,
+        "test": 404
+      },
+      "train_acc_fp32": 0.5302869081497192,
+      "val_acc_fp32": 0.47772276401519775,
+      "test_acc_fp32": 0.48762375116348267,
+      "test_acc_int8": 0.46782178217821785,
+      "overfit_gap": 0.052564144134521484,
+      "shift_conv1": 5,
+      "confusion_matrix_int8": [
+        [
+          46,
+          26,
+          18,
+          14
+        ],
+        [
+          35,
+          31,
+          14,
+          24
+        ],
+        [
+          12,
+          15,
+          43,
+          15
+        ],
+        [
+          15,
+          17,
+          10,
+          69
+        ]
+      ],
+      "notes": ""
+    },
+    {
+      "dataset_name": "4b. Sketchy Database Sketches [Filled Silhouette -> 4x4]",
+      "raw_counts": {
+        "Cat": 692,
+        "Dog": 692,
+        "Deer": 568,
+        "Horse": 738
+      },
+      "split_counts": {
+        "train": 1882,
+        "val": 404,
+        "test": 404
+      },
+      "train_acc_fp32": 0.5095642805099487,
+      "val_acc_fp32": 0.49504950642585754,
+      "test_acc_fp32": 0.4554455578327179,
+      "test_acc_int8": 0.4504950495049505,
+      "overfit_gap": 0.014514774084091187,
+      "shift_conv1": 8,
+      "confusion_matrix_int8": [
+        [
+          35,
+          16,
+          20,
+          33
+        ],
+        [
+          24,
+          24,
+          20,
+          36
+        ],
+        [
+          6,
+          8,
+          55,
+          16
+        ],
+        [
+          9,
+          14,
+          20,
+          68
+        ]
+      ],
+      "notes": ""
+    },
+    {
+      "dataset_name": "5a. Sketchy Photos [Raw 4x4 Grayscale]",
+      "raw_counts": {
+        "Cat": 100,
+        "Dog": 100,
+        "Deer": 100,
+        "Horse": 100
+      },
+      "split_counts": {
+        "train": 260,
+        "val": 60,
+        "test": 80
+      },
+      "train_acc_fp32": 0.5692307949066162,
+      "val_acc_fp32": 0.4000000059604645,
+      "test_acc_fp32": 0.2750000059604645,
+      "test_acc_int8": 0.25,
+      "overfit_gap": 0.16923078894615173,
+      "shift_conv1": 6,
+      "confusion_matrix_int8": [
+        [
+          5,
+          6,
+          4,
+          5
+        ],
+        [
+          5,
+          1,
+          9,
+          5
+        ],
+        [
+          3,
+          2,
+          11,
+          4
+        ],
+        [
+          5,
+          7,
+          5,
+          3
+        ]
+      ],
+      "notes": ""
+    },
+    {
+      "dataset_name": "5b. Sketchy Photos [GrabCut Silhouette -> 4x4]",
+      "raw_counts": {
+        "Cat": 100,
+        "Dog": 100,
+        "Deer": 100,
+        "Horse": 100
+      },
+      "split_counts": {
+        "train": 260,
+        "val": 60,
+        "test": 80
+      },
+      "train_acc_fp32": 0.5115384459495544,
+      "val_acc_fp32": 0.4333333373069763,
+      "test_acc_fp32": 0.3125,
+      "test_acc_int8": 0.2875,
+      "overfit_gap": 0.07820510864257812,
+      "shift_conv1": 7,
+      "confusion_matrix_int8": [
+        [
+          4,
+          5,
+          6,
+          5
+        ],
+        [
+          5,
+          4,
+          3,
+          8
+        ],
+        [
+          2,
+          2,
+          8,
+          8
+        ],
+        [
+          3,
+          4,
+          6,
+          7
+        ]
+      ],
+      "notes": ""
+    },
+    {
+      "dataset_name": "6a. Kaggle Animal-90 [Raw 4x4 Grayscale]",
+      "raw_counts": {
+        "Cat": 60,
+        "Dog": 60,
+        "Deer": 60,
+        "Horse": 60
+      },
+      "split_counts": {
+        "train": 156,
+        "val": 36,
+        "test": 48
+      },
+      "train_acc_fp32": 0.7371794581413269,
+      "val_acc_fp32": 0.5,
+      "test_acc_fp32": 0.4583333432674408,
+      "test_acc_int8": 0.4375,
+      "overfit_gap": 0.2371794581413269,
+      "shift_conv1": 7,
+      "confusion_matrix_int8": [
+        [
+          3,
+          4,
+          4,
+          1
+        ],
+        [
+          1,
+          8,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          6,
+          3
+        ],
+        [
+          2,
+          4,
+          2,
+          4
+        ]
+      ],
+      "notes": ""
+    },
+    {
+      "dataset_name": "6b. Kaggle Animal-90 [GrabCut Silhouette -> 4x4]",
+      "raw_counts": {
+        "Cat": 60,
+        "Dog": 60,
+        "Deer": 60,
+        "Horse": 60
+      },
+      "split_counts": {
+        "train": 156,
+        "val": 36,
+        "test": 48
+      },
+      "train_acc_fp32": 0.5320512652397156,
+      "val_acc_fp32": 0.4722222089767456,
+      "test_acc_fp32": 0.4583333432674408,
+      "test_acc_int8": 0.4583333333333333,
+      "overfit_gap": 0.05982905626296997,
+      "shift_conv1": 8,
+      "confusion_matrix_int8": [
+        [
+          2,
+          6,
+          4,
+          0
+        ],
+        [
+          1,
+          5,
+          5,
+          1
+        ],
+        [
+          1,
+          0,
+          10,
+          1
+        ],
+        [
+          1,
+          1,
+          5,
+          5
+        ]
+      ],
+      "notes": ""
+    },
+    {
+      "dataset_name": "7. Kaggle Pixel-Art (16x16 RPG Sprites -> 4x4, first 4 classes)",
+      "raw_counts": {
+        "Class_0": 1000,
+        "Class_1": 1000,
+        "Class_2": 1000,
+        "Class_3": 1000
+      },
+      "split_counts": {
+        "train": 2799,
+        "val": 601,
+        "test": 600
+      },
+      "train_acc_fp32": 0.8874598145484924,
+      "val_acc_fp32": 0.8652245998382568,
+      "test_acc_fp32": 0.8600000143051147,
+      "test_acc_int8": 0.8583333333333333,
+      "overfit_gap": 0.022235214710235596,
+      "shift_conv1": 7,
+      "confusion_matrix_int8": [
+        [
+          150,
+          0,
+          0,
+          0
+        ],
+        [
+          7,
+          109,
+          19,
+          15
+        ],
+        [
+          0,
+          10,
+          135,
+          5
+        ],
+        [
+          5,
+          15,
+          9,
+          121
+        ]
+      ],
+      "notes": "NOTE: RPG sprite classes (non-animal); shown purely as 4x4 pixel-art accuracy reference."
+    },
+    {
+      "dataset_name": "8a. Hybrid Patterns (Sketchy+PhyloPic+Emoji) [Contour -> 4x4]",
+      "raw_counts": {
+        "Cat": 757,
+        "Dog": 754,
+        "Deer": 601,
+        "Horse": 757
+      },
+      "split_counts": {
+        "train": 2007,
+        "val": 431,
+        "test": 431
+      },
+      "train_acc_fp32": 0.5421026349067688,
+      "val_acc_fp32": 0.48259860277175903,
+      "test_acc_fp32": 0.45939674973487854,
+      "test_acc_int8": 0.4779582366589327,
+      "overfit_gap": 0.059504032135009766,
+      "shift_conv1": 6,
+      "confusion_matrix_int8": [
+        [
+          55,
+          33,
+          15,
+          11
+        ],
+        [
+          39,
+          42,
+          16,
+          16
+        ],
+        [
+          14,
+          15,
+          54,
+          7
+        ],
+        [
+          19,
+          24,
+          16,
+          55
+        ]
+      ],
+      "notes": ""
+    },
+    {
+      "dataset_name": "8b. Hybrid Patterns (Sketchy+PhyloPic+Emoji) [Filled Silhouette -> 4x4]",
+      "raw_counts": {
+        "Cat": 757,
+        "Dog": 754,
+        "Deer": 601,
+        "Horse": 757
+      },
+      "split_counts": {
+        "train": 2007,
+        "val": 431,
+        "test": 431
+      },
+      "train_acc_fp32": 0.45640259981155396,
+      "val_acc_fp32": 0.47099769115448,
+      "test_acc_fp32": 0.42227378487586975,
+      "test_acc_int8": 0.419953596287703,
+      "overfit_gap": -0.014595091342926025,
+      "shift_conv1": 8,
+      "confusion_matrix_int8": [
+        [
+          33,
+          35,
+          17,
+          29
+        ],
+        [
+          20,
+          46,
+          18,
+          29
+        ],
+        [
+          9,
+          29,
+          42,
+          10
+        ],
+        [
+          12,
+          30,
+          12,
+          60
+        ]
+      ],
+      "notes": ""
+    }
+  ],
+  "size_sweep": [
+    {
+      "train_size": 40,
+      "per_class": 10.0,
+      "train_acc_fp32": 50.0,
+      "val_acc_fp32": 33.18,
+      "test_acc_fp32": 27.15,
+      "test_acc_int8": 28.07,
+      "overfit_gap_pct": 16.82
+    },
+    {
+      "train_size": 80,
+      "per_class": 20.0,
+      "train_acc_fp32": 70.0,
+      "val_acc_fp32": 37.59,
+      "test_acc_fp32": 33.87,
+      "test_acc_int8": 32.48,
+      "overfit_gap_pct": 32.41
+    },
+    {
+      "train_size": 160,
+      "per_class": 40.0,
+      "train_acc_fp32": 58.13,
+      "val_acc_fp32": 40.14,
+      "test_acc_fp32": 37.12,
+      "test_acc_int8": 36.66,
+      "overfit_gap_pct": 17.99
+    },
+    {
+      "train_size": 320,
+      "per_class": 80.0,
+      "train_acc_fp32": 59.06,
+      "val_acc_fp32": 40.84,
+      "test_acc_fp32": 38.28,
+      "test_acc_int8": 38.52,
+      "overfit_gap_pct": 18.23
+    },
+    {
+      "train_size": 600,
+      "per_class": 150.0,
+      "train_acc_fp32": 60.67,
+      "val_acc_fp32": 45.01,
+      "test_acc_fp32": 44.32,
+      "test_acc_int8": 43.85,
+      "overfit_gap_pct": 15.66
+    },
+    {
+      "train_size": 1000,
+      "per_class": 250.0,
+      "train_acc_fp32": 57.8,
+      "val_acc_fp32": 43.85,
+      "test_acc_fp32": 45.71,
+      "test_acc_int8": 46.17,
+      "overfit_gap_pct": 13.95
+    },
+    {
+      "train_size": 1400,
+      "per_class": 350.0,
+      "train_acc_fp32": 47.64,
+      "val_acc_fp32": 42.46,
+      "test_acc_fp32": 43.85,
+      "test_acc_int8": 42.69,
+      "overfit_gap_pct": 5.18
+    },
+    {
+      "train_size": 2007,
+      "per_class": 501.8,
+      "train_acc_fp32": 54.21,
+      "val_acc_fp32": 48.26,
+      "test_acc_fp32": 45.94,
+      "test_acc_int8": 47.8,
+      "overfit_gap_pct": 5.95
+    }
+  ],
+  "architecture_comparison": [
+    {
+      "model": "TinyCNN_pad0 (Current RTL)",
+      "params_deployed": 212,
+      "macs": 416,
+      "train_acc": 54.21,
+      "val_acc": 49.42,
+      "test_acc_fp32": 46.64,
+      "overfit_gap": 4.79
+    },
+    {
+      "model": "TinyCNN_pad0_16ch",
+      "params_deployed": 420,
+      "macs": 832,
+      "train_acc": 57.95,
+      "val_acc": 50.81,
+      "test_acc_fp32": 46.4,
+      "overfit_gap": 7.14
+    },
+    {
+      "model": "TinyCNN_2x2_pad0",
+      "params_deployed": 332,
+      "macs": 576,
+      "train_acc": 53.41,
+      "val_acc": 47.1,
+      "test_acc_fp32": 45.01,
+      "overfit_gap": 6.31
+    },
+    {
+      "model": "TinyMLP (16->16->4)",
+      "params_deployed": 340,
+      "macs": 320,
+      "train_acc": 57.9,
+      "val_acc": 50.12,
+      "test_acc_fp32": 46.4,
+      "overfit_gap": 7.78
+    },
+    {
+      "model": "TinyCNN_pad1_MaxPool2x2",
+      "params_deployed": 212,
+      "macs": 1280,
+      "train_acc": 47.93,
+      "val_acc": 42.69,
+      "test_acc_fp32": 40.37,
+      "overfit_gap": 5.24
+    },
+    {
+      "model": "TinyCNN_2Layer (3x3->2x2)",
+      "params_deployed": 380,
+      "macs": 576,
+      "train_acc": 55.85,
+      "val_acc": 46.87,
+      "test_acc_fp32": 46.87,
+      "overfit_gap": 8.99
+    }
+  ]
+}

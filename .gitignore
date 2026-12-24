@@ -1,6 +1,8 @@
 .venv/
 data/
+exp_icon_4x4/datasets/
 __pycache__/
 *.pyc
+*.vvp
 .ipynb_checkpoints/
 checkpoints/*.pt

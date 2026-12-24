@@ -1,0 +1,443 @@
+{
+  "icon_bank_counts": {
+    "Cat": 217,
+    "Dog": 214,
+    "Deer": 108,
+    "Horse": 104
+  },
+  "group_split_aug": [
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A01_CNN_3x3p0_8ch (RTL)",
+      "params": 212,
+      "macs": 416,
+      "train_acc": 70.78,
+      "val_acc": 68.68,
+      "test_fp32": 64.06,
+      "test_int8": 64.69,
+      "overfit_gap": 2.1
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A02_CNN_3x3p0_16ch",
+      "params": 420,
+      "macs": 832,
+      "train_acc": 76.55,
+      "val_acc": 71.55,
+      "test_fp32": 66.4,
+      "test_int8": 66.56,
+      "overfit_gap": 5.0
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A03_CNN_3x3p0_32ch",
+      "params": 836,
+      "macs": 1664,
+      "train_acc": 82.68,
+      "val_acc": 72.7,
+      "test_fp32": 68.12,
+      "test_int8": 67.5,
+      "overfit_gap": 9.97
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A04_CNN_3x3p1_8ch_Pool2",
+      "params": 212,
+      "macs": 1280,
+      "train_acc": 75.23,
+      "val_acc": 69.25,
+      "test_fp32": 65.94,
+      "test_int8": 65.79,
+      "overfit_gap": 5.97
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A05_CNN_3x3p1_16ch_Pool2",
+      "params": 420,
+      "macs": 2560,
+      "train_acc": 77.97,
+      "val_acc": 71.26,
+      "test_fp32": 65.78,
+      "test_int8": 64.7,
+      "overfit_gap": 6.71
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A06_CNN_3x3p1_8ch_NoPool",
+      "params": 596,
+      "macs": 1664,
+      "train_acc": 78.05,
+      "val_acc": 70.69,
+      "test_fp32": 64.7,
+      "test_int8": 65.63,
+      "overfit_gap": 7.36
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A07_CNN_3x3p1_16ch_NoPool",
+      "params": 1188,
+      "macs": 3328,
+      "train_acc": 82.18,
+      "val_acc": 75.0,
+      "test_fp32": 67.95,
+      "test_int8": 67.34,
+      "overfit_gap": 7.17
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A08_CNN_2x2p0_8ch",
+      "params": 332,
+      "macs": 576,
+      "train_acc": 75.4,
+      "val_acc": 69.54,
+      "test_fp32": 62.67,
+      "test_int8": 62.2,
+      "overfit_gap": 5.86
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A09_CNN_2x2p0_16ch",
+      "params": 660,
+      "macs": 1152,
+      "train_acc": 77.03,
+      "val_acc": 71.26,
+      "test_fp32": 65.16,
+      "test_int8": 63.76,
+      "overfit_gap": 5.76
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A10_CNN_2Layer_3x3p1_3x3p0",
+      "params": 1508,
+      "macs": 5952,
+      "train_acc": 94.05,
+      "val_acc": 79.6,
+      "test_fp32": 71.38,
+      "test_int8": 69.67,
+      "overfit_gap": 14.45
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A11_CNN_2Layer_2x2p0_2x2p0",
+      "params": 828,
+      "macs": 2592,
+      "train_acc": 85.95,
+      "val_acc": 75.57,
+      "test_fp32": 68.73,
+      "test_int8": 68.11,
+      "overfit_gap": 10.38
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A12_CNN_MultiScale_3x3_2x2",
+      "params": 540,
+      "macs": 1024,
+      "train_acc": 77.15,
+      "val_acc": 72.7,
+      "test_fp32": 67.35,
+      "test_int8": 65.48,
+      "overfit_gap": 4.45
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (GroupSplit, TrainAug 250/cls)",
+      "arch": "A13_CNN_2x2p0_16ch_HidFC",
+      "params": 2468,
+      "macs": 2944,
+      "train_acc": 91.8,
+      "val_acc": 77.59,
+      "test_fp32": 71.22,
+      "test_int8": 70.44,
+      "overfit_gap": 14.21
+    }
+  ],
+  "raw_stratified": [
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A01_CNN_3x3p0_8ch (RTL)",
+      "params": 212,
+      "macs": 416,
+      "train_acc": 78.88,
+      "val_acc": 71.55,
+      "test_fp32": 65.94,
+      "test_int8": 66.4,
+      "overfit_gap": 7.32
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A02_CNN_3x3p0_16ch",
+      "params": 420,
+      "macs": 832,
+      "train_acc": 80.9,
+      "val_acc": 72.7,
+      "test_fp32": 69.67,
+      "test_int8": 69.2,
+      "overfit_gap": 8.2
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A03_CNN_3x3p0_32ch",
+      "params": 836,
+      "macs": 1664,
+      "train_acc": 84.07,
+      "val_acc": 76.44,
+      "test_fp32": 70.13,
+      "test_int8": 70.6,
+      "overfit_gap": 7.63
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A04_CNN_3x3p1_8ch_Pool2",
+      "params": 212,
+      "macs": 1280,
+      "train_acc": 74.0,
+      "val_acc": 72.41,
+      "test_fp32": 66.56,
+      "test_int8": 66.56,
+      "overfit_gap": 1.59
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A05_CNN_3x3p1_16ch_Pool2",
+      "params": 420,
+      "macs": 2560,
+      "train_acc": 79.25,
+      "val_acc": 73.85,
+      "test_fp32": 71.23,
+      "test_int8": 71.23,
+      "overfit_gap": 5.4
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A06_CNN_3x3p1_8ch_NoPool",
+      "params": 596,
+      "macs": 1664,
+      "train_acc": 81.15,
+      "val_acc": 74.14,
+      "test_fp32": 70.76,
+      "test_int8": 70.45,
+      "overfit_gap": 7.01
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A07_CNN_3x3p1_16ch_NoPool",
+      "params": 1188,
+      "macs": 3328,
+      "train_acc": 88.61,
+      "val_acc": 73.85,
+      "test_fp32": 69.67,
+      "test_int8": 69.99,
+      "overfit_gap": 14.76
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A08_CNN_2x2p0_8ch",
+      "params": 332,
+      "macs": 576,
+      "train_acc": 77.48,
+      "val_acc": 71.26,
+      "test_fp32": 66.56,
+      "test_int8": 67.33,
+      "overfit_gap": 6.22
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A09_CNN_2x2p0_16ch",
+      "params": 660,
+      "macs": 1152,
+      "train_acc": 78.94,
+      "val_acc": 72.99,
+      "test_fp32": 67.5,
+      "test_int8": 66.41,
+      "overfit_gap": 5.95
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A10_CNN_2Layer_3x3p1_3x3p0",
+      "params": 1508,
+      "macs": 5952,
+      "train_acc": 92.6,
+      "val_acc": 76.72,
+      "test_fp32": 72.78,
+      "test_int8": 70.91,
+      "overfit_gap": 15.87
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A11_CNN_2Layer_2x2p0_2x2p0",
+      "params": 828,
+      "macs": 2592,
+      "train_acc": 90.0,
+      "val_acc": 74.43,
+      "test_fp32": 68.74,
+      "test_int8": 69.83,
+      "overfit_gap": 15.58
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A12_CNN_MultiScale_3x3_2x2",
+      "params": 540,
+      "macs": 1024,
+      "train_acc": 79.76,
+      "val_acc": 73.28,
+      "test_fp32": 67.95,
+      "test_int8": 66.71,
+      "overfit_gap": 6.48
+    },
+    {
+      "dataset": "Icon+Silhouette Bank (Raw, Stratified 4-Fold)",
+      "arch": "A13_CNN_2x2p0_16ch_HidFC",
+      "params": 2468,
+      "macs": 2944,
+      "train_acc": 92.79,
+      "val_acc": 77.3,
+      "test_fp32": 70.14,
+      "test_int8": 69.36,
+      "overfit_gap": 15.49
+    }
+  ],
+  "kaggle_pixel_art": [
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A01_CNN_3x3p0_8ch (RTL)",
+      "params": 212,
+      "macs": 416,
+      "train_acc": 88.11,
+      "val_acc": 86.47,
+      "test_fp32": 84.78,
+      "test_int8": 84.81,
+      "overfit_gap": 1.64
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A02_CNN_3x3p0_16ch",
+      "params": 420,
+      "macs": 832,
+      "train_acc": 92.17,
+      "val_acc": 89.76,
+      "test_fp32": 89.19,
+      "test_int8": 89.19,
+      "overfit_gap": 2.4
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A03_CNN_3x3p0_32ch",
+      "params": 836,
+      "macs": 1664,
+      "train_acc": 95.52,
+      "val_acc": 92.37,
+      "test_fp32": 91.25,
+      "test_int8": 91.31,
+      "overfit_gap": 3.15
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A04_CNN_3x3p1_8ch_Pool2",
+      "params": 212,
+      "macs": 1280,
+      "train_acc": 87.69,
+      "val_acc": 84.91,
+      "test_fp32": 83.72,
+      "test_int8": 83.72,
+      "overfit_gap": 2.78
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A05_CNN_3x3p1_16ch_Pool2",
+      "params": 420,
+      "macs": 2560,
+      "train_acc": 90.39,
+      "val_acc": 88.55,
+      "test_fp32": 87.44,
+      "test_int8": 86.69,
+      "overfit_gap": 1.84
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A06_CNN_3x3p1_8ch_NoPool",
+      "params": 596,
+      "macs": 1664,
+      "train_acc": 93.37,
+      "val_acc": 90.2,
+      "test_fp32": 89.12,
+      "test_int8": 88.97,
+      "overfit_gap": 3.17
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A07_CNN_3x3p1_16ch_NoPool",
+      "params": 1188,
+      "macs": 3328,
+      "train_acc": 96.25,
+      "val_acc": 93.32,
+      "test_fp32": 92.53,
+      "test_int8": 92.44,
+      "overfit_gap": 2.92
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A08_CNN_2x2p0_8ch",
+      "params": 332,
+      "macs": 576,
+      "train_acc": 89.25,
+      "val_acc": 86.04,
+      "test_fp32": 85.44,
+      "test_int8": 85.0,
+      "overfit_gap": 3.21
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A09_CNN_2x2p0_16ch",
+      "params": 660,
+      "macs": 1152,
+      "train_acc": 91.35,
+      "val_acc": 88.55,
+      "test_fp32": 88.09,
+      "test_int8": 87.53,
+      "overfit_gap": 2.8
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A10_CNN_2Layer_3x3p1_3x3p0",
+      "params": 1508,
+      "macs": 5952,
+      "train_acc": 99.81,
+      "val_acc": 96.1,
+      "test_fp32": 95.78,
+      "test_int8": 95.66,
+      "overfit_gap": 3.71
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A11_CNN_2Layer_2x2p0_2x2p0",
+      "params": 828,
+      "macs": 2592,
+      "train_acc": 98.36,
+      "val_acc": 94.28,
+      "test_fp32": 93.87,
+      "test_int8": 93.78,
+      "overfit_gap": 4.09
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A12_CNN_MultiScale_3x3_2x2",
+      "params": 540,
+      "macs": 1024,
+      "train_acc": 92.15,
+      "val_acc": 89.85,
+      "test_fp32": 88.84,
+      "test_int8": 88.56,
+      "overfit_gap": 2.29
+    },
+    {
+      "dataset": "Kaggle Pixel-Art (4x4, 3200 sprites, 3-Fold)",
+      "arch": "A13_CNN_2x2p0_16ch_HidFC",
+      "params": 2468,
+      "macs": 2944,
+      "train_acc": 99.73,
+      "val_acc": 95.66,
+      "test_fp32": 94.81,
+      "test_int8": 94.97,
+      "overfit_gap": 4.07
+    }
+  ]
+}

@@ -1,0 +1,195 @@
+{
+  "icon_reg": [
+    {
+      "arch": "A01_CNN_3x3p0_8ch (RTL)",
+      "params": 212,
+      "train_acc": 73.44,
+      "val_acc": 71.84,
+      "test_fp32": 65.63,
+      "test_int8": 65.15,
+      "gap": 1.6
+    },
+    {
+      "arch": "A03_CNN_3x3p0_32ch (Reg)",
+      "params": 836,
+      "train_acc": 84.5,
+      "val_acc": 75.86,
+      "test_fp32": 71.38,
+      "test_int8": 71.22,
+      "gap": 8.64
+    },
+    {
+      "arch": "A05_CNN_3x3p1_16ch_Pool2 (Reg)",
+      "params": 420,
+      "train_acc": 76.47,
+      "val_acc": 73.56,
+      "test_fp32": 69.36,
+      "test_int8": 69.21,
+      "gap": 2.91
+    },
+    {
+      "arch": "A10_CNN_2Layer_3x3p1_3x3p0 (Reg)",
+      "params": 1508,
+      "train_acc": 95.57,
+      "val_acc": 75.28,
+      "test_fp32": 71.69,
+      "test_int8": 72.16,
+      "gap": 20.29
+    },
+    {
+      "arch": "A11_CNN_2Layer_2x2p0 (Reg)",
+      "params": 828,
+      "train_acc": 90.45,
+      "val_acc": 73.56,
+      "test_fp32": 69.67,
+      "test_int8": 69.67,
+      "gap": 16.89
+    }
+  ],
+  "pixel_art_sweep": [
+    {
+      "train_size": 80,
+      "per_class": 20,
+      "A10_2Layer": {
+        "train": 93.75,
+        "val": 72.05,
+        "test_fp32": 72.17,
+        "test_int8": 72.0,
+        "gap": 21.7
+      },
+      "A01_RTL": {
+        "train": 83.75,
+        "val": 70.38,
+        "test_fp32": 69.0,
+        "test_int8": 68.17,
+        "gap": 13.37
+      }
+    },
+    {
+      "train_size": 160,
+      "per_class": 40,
+      "A10_2Layer": {
+        "train": 98.75,
+        "val": 81.2,
+        "test_fp32": 78.83,
+        "test_int8": 78.83,
+        "gap": 17.55
+      },
+      "A01_RTL": {
+        "train": 85.0,
+        "val": 71.55,
+        "test_fp32": 69.5,
+        "test_int8": 70.5,
+        "gap": 13.45
+      }
+    },
+    {
+      "train_size": 320,
+      "per_class": 80,
+      "A10_2Layer": {
+        "train": 98.12,
+        "val": 83.86,
+        "test_fp32": 85.83,
+        "test_int8": 85.17,
+        "gap": 14.26
+      },
+      "A01_RTL": {
+        "train": 82.5,
+        "val": 74.54,
+        "test_fp32": 71.5,
+        "test_int8": 71.5,
+        "gap": 7.96
+      }
+    },
+    {
+      "train_size": 600,
+      "per_class": 150,
+      "A10_2Layer": {
+        "train": 99.5,
+        "val": 90.02,
+        "test_fp32": 90.5,
+        "test_int8": 90.67,
+        "gap": 9.48
+      },
+      "A01_RTL": {
+        "train": 87.33,
+        "val": 81.2,
+        "test_fp32": 77.83,
+        "test_int8": 78.0,
+        "gap": 6.14
+      }
+    },
+    {
+      "train_size": 1000,
+      "per_class": 250,
+      "A10_2Layer": {
+        "train": 99.3,
+        "val": 94.51,
+        "test_fp32": 93.67,
+        "test_int8": 93.67,
+        "gap": 4.79
+      },
+      "A01_RTL": {
+        "train": 88.1,
+        "val": 84.86,
+        "test_fp32": 85.17,
+        "test_int8": 85.17,
+        "gap": 3.24
+      }
+    },
+    {
+      "train_size": 1600,
+      "per_class": 400,
+      "A10_2Layer": {
+        "train": 98.31,
+        "val": 97.0,
+        "test_fp32": 93.83,
+        "test_int8": 93.67,
+        "gap": 1.31
+      },
+      "A01_RTL": {
+        "train": 86.81,
+        "val": 86.36,
+        "test_fp32": 84.17,
+        "test_int8": 84.5,
+        "gap": 0.46
+      }
+    },
+    {
+      "train_size": 2200,
+      "per_class": 550,
+      "A10_2Layer": {
+        "train": 99.64,
+        "val": 98.5,
+        "test_fp32": 97.17,
+        "test_int8": 96.83,
+        "gap": 1.13
+      },
+      "A01_RTL": {
+        "train": 88.5,
+        "val": 87.52,
+        "test_fp32": 87.17,
+        "test_int8": 87.0,
+        "gap": 0.98
+      }
+    },
+    {
+      "train_size": 2799,
+      "per_class": 699,
+      "A10_2Layer": {
+        "train": 99.21,
+        "val": 97.84,
+        "test_fp32": 97.5,
+        "test_int8": 97.67,
+        "gap": 1.38
+      },
+      "A01_RTL": {
+        "train": 88.03,
+        "val": 86.69,
+        "test_fp32": 83.17,
+        "test_int8": 84.0,
+        "gap": 1.34
+      }
+    }
+  ]
+}
